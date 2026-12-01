@@ -311,10 +311,10 @@ function renderGradingHistory(t, mode) {
   const rows = entries
     .map((e) =>
       mode === "percent"
-        ? `<div><span class="gh-period">${e.period_label}</span> <b>${pct(e)}</b></div>`
-        : `<div><span class="gh-period">${e.period_label}</span> <b>${pct(e)}</b>${
-            e.cpo_comment ? " · " + String(e.cpo_comment).replace(/\n/g, " ") : ""
-          }${e.graded_at ? ` <span class="muted"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-clock"/></svg>${fmtGradedAt(e.graded_at)}${e.graded_by ? " · " + e.graded_by : ""}</span>` : ""}</div>`,
+        ? `<div><span class="gh-period">${escapeHtml(e.period_label)}</span> <b>${pct(e)}</b></div>`
+        : `<div><span class="gh-period">${escapeHtml(e.period_label)}</span> <b>${pct(e)}</b>${
+            e.cpo_comment ? " · " + escapeHtml(String(e.cpo_comment).replace(/\n/g, " ")) : ""
+          }${e.graded_at ? ` <span class="muted"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-clock"/></svg>${escapeHtml(fmtGradedAt(e.graded_at))}${e.graded_by ? " · " + escapeHtml(e.graded_by) : ""}</span>` : ""}</div>`,
     )
     .join("");
   const hid = `hist-${t.id}-${mode}`;
@@ -349,8 +349,8 @@ function renderProgressHistory(t) {
   const rows = entries
     .map(
       (e) =>
-        `<div><span class="gh-period">${e.period_label}</span> ${
-          e.tien_do ? String(e.tien_do).replace(/\n/g, " ") : "—"
+        `<div><span class="gh-period">${escapeHtml(e.period_label)}</span> ${
+          e.tien_do ? escapeHtml(String(e.tien_do).replace(/\n/g, " ")) : "—"
         }</div>`,
     )
     .join("");

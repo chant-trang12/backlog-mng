@@ -1099,3 +1099,131 @@ button.task-warning-urgent:hover:not(:disabled) {
 .sticky-hscroll::-webkit-scrollbar { height: 12px; }
 .sticky-hscroll::-webkit-scrollbar-track { background: var(--vidc-color-background-subtle); }
 .sticky-hscroll::-webkit-scrollbar-thumb { background: var(--vidc-color-text-muted); border-radius: 6px; border: 2px solid var(--vidc-color-background-subtle); }
+
+/* Nút phân trang / "⋯": icon đứng một mình hoặc sau chữ. */
+.icon.icon-after { margin: 0 0 0 0.4em; }
+button.small.ra-more .icon { margin: 0; }
+.cell-prev-badge .icon { width: 0.9em; height: 0.9em; margin-right: 0.2em; }
+
+/* =====================================================================
+   Tab Nhiệm vụ — bố cục theo thiết kế viettel_idc_quan_ly_nhiem_vu_backlog
+   (đầu trang + kỳ backlog, 4 thẻ lọc nhanh, thanh lọc gọn, ngăn kéo sửa)
+   ===================================================================== */
+.tk-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+  margin-bottom: 16px;
+}
+.tk-crumb { display: flex; align-items: center; gap: 4px; font-size: 0.75rem; color: var(--vidc-color-text-muted); margin-bottom: 2px; }
+.tk-crumb .icon { width: 0.9rem; height: 0.9rem; margin: 0; }
+.tk-crumb b { font-weight: 500; color: var(--vidc-color-text-secondary); }
+.tk-title { display: flex; align-items: center; gap: 12px; }
+.tk-title h1 { margin: 0; font-size: 1.35rem; font-weight: 700; color: var(--vidc-color-text-primary); letter-spacing: -0.01em; }
+.tk-period-badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px;
+  font-size: 0.75rem; font-weight: 500; border: 1px solid transparent;
+}
+.tk-period-badge[hidden] { display: none; }
+.tk-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.tk-period-badge.is-current { background: var(--vidc-color-status-success-surface, #ECFDF5); color: var(--vidc-color-status-success-text, #047857); border-color: var(--vidc-color-status-success-border, #A7F3D0); }
+.tk-period-badge.is-past { background: var(--vidc-color-status-warning-surface); color: var(--vidc-color-status-warning-text); border-color: var(--vidc-color-status-warning-border); }
+.tk-period-badge.is-future { background: var(--vidc-color-status-info-surface); color: var(--vidc-color-status-info-text); border-color: var(--vidc-color-status-info-border); }
+
+.tk-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.tk-period {
+  display: flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: var(--vidc-radius-md);
+  border: 1px solid var(--vidc-color-border-default); background: var(--vidc-color-surface-subtle, transparent);
+}
+.tk-period .icon { margin: 0; color: var(--vidc-color-text-brand); }
+.tk-period label { margin: 0; font-size: 0.75rem; font-weight: 500; color: var(--vidc-color-text-muted); white-space: nowrap; }
+.tk-period select { border: none; background: transparent; font-weight: 700; padding: 4px 2px; min-width: 0; width: auto; box-shadow: none; }
+button.tk-btn, .tk-ghost-btn, .tk-icon-btn {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 6px 14px;
+  border-radius: var(--vidc-radius-md); font-size: 0.8125rem; font-weight: 600;
+  border: 1px solid var(--vidc-color-border-default); background: transparent; color: var(--vidc-color-text-primary);
+}
+button.tk-btn .icon { color: var(--vidc-color-text-brand); margin-right: 4px; }
+button.tk-btn:hover:not(:disabled), .tk-ghost-btn:hover:not(:disabled), .tk-icon-btn:hover:not(:disabled) { background: var(--vidc-color-surface-hover, rgba(100,116,139,0.1)); }
+.tk-ghost-btn { border-color: transparent; color: var(--vidc-color-text-muted); font-weight: 500; }
+.tk-icon-btn { padding: 6px 8px; }
+.tk-icon-btn .icon { margin: 0; }
+.tk-overflow { position: relative; }
+.tk-overflow-menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; min-width: 190px; padding: 6px;
+  background: var(--vidc-color-surface-default, #fff); border: 1px solid var(--vidc-color-border-default);
+  border-radius: var(--vidc-radius-md); box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+}
+.tk-overflow-menu[hidden] { display: none; }
+.tk-overflow-menu button { width: 100%; justify-content: flex-start; border: none; background: transparent; }
+
+/* 4 thẻ lọc nhanh — luôn hiện, số 0 thì mờ (JS cũ vẫn bật/tắt hidden). */
+.tk-kpi-section, .tk-kpi-section[hidden] { display: block !important; margin-bottom: 16px; }
+.tk-kpi-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; min-height: 22px; }
+.tk-kpi-label { display: flex; align-items: center; gap: 6px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--vidc-color-text-muted); }
+.tk-kpi-label .icon { width: 0.9rem; height: 0.9rem; margin: 0; }
+.tk-link-btn { display: inline-flex; align-items: center; gap: 4px; border: none; background: transparent; min-height: 0; padding: 0; font-size: 0.75rem; font-weight: 600; color: var(--vidc-color-text-brand); }
+.tk-link-btn[hidden] { display: none; }
+.tk-link-btn .icon { width: 0.9rem; height: 0.9rem; margin: 0; }
+.tk-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+button.tk-kpi, button.tk-kpi[hidden] {
+  display: flex !important; align-items: center; gap: 12px; text-align: left; white-space: normal;
+  padding: 14px; border-radius: var(--vidc-radius-lg); border: 1px solid var(--vidc-color-border-default);
+  background: var(--vidc-color-surface-default, #fff); color: var(--vidc-color-text-primary);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05); transition: border-color .15s, box-shadow .15s;
+}
+button.tk-kpi:hover:not(:disabled) { border-color: currentColor; background: var(--vidc-color-surface-default, #fff); }
+button.tk-kpi.active { outline: 2px solid currentColor; outline-offset: 0; }
+button.tk-kpi .tk-kpi-count {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; border-radius: 12px; font-size: 1.1rem; font-weight: 700;
+}
+button.tk-kpi.task-warning-graded .tk-kpi-count { background: var(--vidc-color-status-info-surface); color: var(--vidc-color-status-info-text); border: 1px solid var(--vidc-color-status-info-border); }
+button.tk-kpi.task-warning-overdue .tk-kpi-count { background: var(--vidc-color-status-warning-surface); color: var(--vidc-color-status-warning-text); border: 1px solid var(--vidc-color-status-warning-border); }
+button.tk-kpi.task-warning-upcoming .tk-kpi-count { background: var(--vidc-color-status-success-surface, #ECFDF5); color: var(--vidc-color-status-success-text, #047857); border: 1px solid var(--vidc-color-status-success-border, #A7F3D0); }
+button.tk-kpi.task-warning-urgent .tk-kpi-count { background: var(--vidc-button-danger-background-default); color: #fff; }
+button.tk-kpi.task-warning-graded:hover { color: var(--vidc-color-status-info-text); }
+button.tk-kpi.task-warning-overdue:hover { color: var(--vidc-color-status-warning-text); }
+button.tk-kpi.task-warning-upcoming:hover { color: var(--vidc-color-status-success-text, #047857); }
+button.tk-kpi.task-warning-urgent:hover { color: var(--vidc-button-danger-background-default); }
+.tk-kpi-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tk-kpi-text b { font-size: 0.8125rem; font-weight: 600; color: var(--vidc-color-text-primary); }
+.tk-kpi-text small { font-size: 0.72rem; color: var(--vidc-color-text-muted); }
+button.tk-kpi > .icon { margin: 0; width: 1rem; height: 1rem; color: var(--vidc-color-text-muted); }
+button.tk-kpi.is-zero { opacity: 0.55; }
+
+/* Thanh lọc gọn một hàng */
+.tk-card { padding: 0; }
+.tk-card > .tk-filters, .tk-card > .tk-subbar, .tk-card > #team-filter-empty { margin-left: 16px; margin-right: 16px; }
+.tk-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 16px; margin-bottom: 12px; }
+.tk-search { position: relative; flex: 1 1 240px; min-width: 220px; }
+.tk-search .icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); margin: 0; color: var(--vidc-color-text-muted); pointer-events: none; }
+.tk-search input { width: 100% !important; min-width: 0 !important; padding-left: 36px; }
+label.tk-filter {
+  display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 0 0 0 12px;
+  border: 1px solid var(--vidc-color-border-default); border-radius: var(--vidc-radius-md);
+  font-size: 0.75rem; font-weight: 500; color: var(--vidc-color-text-muted); white-space: nowrap; background: var(--vidc-color-surface-default, transparent);
+}
+label.tk-filter[hidden] { display: none; }
+label.tk-filter select { border: none; background-color: transparent; box-shadow: none; font-weight: 600; font-size: 0.8125rem; min-width: 0; width: auto; max-width: 160px; }
+.tk-subbar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 0 14px; border-top: 1px solid var(--vidc-color-border-default);
+}
+.tk-count { font-size: 0.8125rem; color: var(--vidc-color-text-muted); }
+.tk-count strong { color: var(--vidc-color-text-primary); }
+.tk-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.tk-btn-group { display: inline-flex; align-items: stretch; border: 1px solid var(--vidc-color-border-default); border-radius: var(--vidc-radius-md); overflow: hidden; }
+.tk-btn-group > button { border: none; border-radius: 0; margin: 0; background: transparent; }
+.tk-btn-group > button + button { border-left: 1px solid var(--vidc-color-border-default); }
+.tk-card .table-wrap { margin: 0 16px; }
+.tk-card .pagination-bar { margin: 0; padding: 12px 16px; border-top: 1px solid var(--vidc-color-border-default); }
+.tk-card thead th { text-transform: uppercase; font-size: 0.6875rem; letter-spacing: 0.05em; font-weight: 700; }
+.tk-small-dialog { width: min(420px, calc(100vw - 32px)); }
+
+/* Ngăn kéo sửa task: dialog trượt từ mép phải (thay popup giữa màn hình). */
+#task-dialog {
+  margin: 0 0 0 auto; height: 100dvh; max-height: 100dvh; width: min(760px, 100vw); max-width: none;
+  border-radius: 0; border-width: 0 0 0 1px; overflow-y: auto;
+}
+#task-dialog[open] { animation: tk-drawer-in .22s ease-out; }
+@keyframes tk-drawer-in { from { transform: translateX(32px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #task-dialog[open] { animation: none; } }

@@ -81,7 +81,7 @@
     more.setAttribute("aria-label", "Thao tác khác");
     more.setAttribute("aria-haspopup", "menu");
     more.setAttribute("aria-expanded", "false");
-    more.textContent = "⋯";
+    more.innerHTML = '<svg class="icon" aria-hidden="true"><use href="icons.svg#i-more"/></svg>';
 
     const menu = document.createElement("div");
     menu.className = "ra-menu";

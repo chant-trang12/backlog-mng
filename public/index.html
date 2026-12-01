@@ -318,109 +318,103 @@
 
         <!-- ---- Trang Backlog ---- -->
         <div id="page-backlog" hidden>
-          <div class="row-split">
-            <section class="card" style="flex:0 1 400px">
-              <h2>Tháng backlog</h2>
-              <div class="row">
-                <div>
-                  <label for="period-select">Chọn tháng</label>
-                  <select id="period-select"></select>
-                </div>
-                <div>
-                  <label for="new-year">Năm</label>
-                  <input id="new-year" type="number" style="width:90px" />
-                </div>
-                <div>
-                  <label for="new-month">Tháng</label>
-                  <input id="new-month" type="number" min="1" max="12" style="width:70px" />
-                </div>
-                <div style="align-self:flex-end">
-                  <button id="create-period-btn" class="admin-only-action primary tbl-add-btn">+ Tạo tháng mới</button>
-                </div>
-                <div style="align-self:flex-end">
-                  <button id="delete-period-btn" class="delete-action danger">Xóa tháng này</button>
+          <!-- Đầu trang: đường dẫn + tiêu đề + chọn kỳ backlog (theo thiết kế
+               viettel_idc_quan_ly_nhiem_vu_backlog.html). Mọi id cũ giữ nguyên. -->
+          <header class="tk-head">
+            <div>
+              <div class="tk-crumb"><span>Quản lý công việc</span><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg><b>Backlog theo tháng</b></div>
+              <div class="tk-title">
+                <h1>Danh sách nhiệm vụ</h1>
+                <span id="period-status-badge" class="tk-period-badge" hidden><span class="tk-dot"></span><span id="period-status-text"></span></span>
+              </div>
+            </div>
+            <div class="tk-head-actions">
+              <div class="tk-period">
+                <svg class="icon" aria-hidden="true"><use href="icons.svg#i-calendar"/></svg>
+                <label for="period-select">Kỳ backlog:</label>
+                <select id="period-select"></select>
+              </div>
+              <button type="button" id="open-create-period-btn" class="admin-only-action tk-btn"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-calendar-plus"/></svg>Tạo tháng mới</button>
+              <div class="tk-overflow">
+                <button type="button" id="period-more-btn" class="tk-icon-btn delete-action" title="Tùy chọn kỳ backlog" aria-label="Tùy chọn kỳ backlog" aria-haspopup="menu" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-more"/></svg></button>
+                <div class="tk-overflow-menu" id="period-more-menu" role="menu" hidden>
+                  <button id="delete-period-btn" class="delete-action danger" role="menuitem"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-trash"/></svg>Xóa tháng này</button>
                 </div>
               </div>
-            </section>
+            </div>
+          </header>
 
-            <section class="card row-split-wide">
-              <h2>Tìm kiếm</h2>
-              <div class="row">
-                <div>
-                  <label for="filter-tinh-chat">Phân loại</label>
-                  <select id="filter-tinh-chat">
-                    <option value="">Tất cả</option>
-                  </select>
-                </div>
-                <div>
-                  <label for="filter-khong-tinh-diem">Tính chất</label>
-                  <select id="filter-khong-tinh-diem">
-                    <option value="">Tất cả</option>
-                    <option value="Không tính điểm">Không tính điểm</option>
-                    <option value="Đã chuyển">Đã chuyển</option>
-                  </select>
-                </div>
-                <div class="filter-inline-group">
-                  <div id="filter-team-wrap">
-                    <label for="filter-team">Team</label>
-                    <select id="filter-team">
-                      <option value="">Tất cả</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label for="filter-trang-thai">Trạng thái</label>
-                    <select id="filter-trang-thai">
-                      <option value="">Tất cả</option>
-                      <option>Chưa thực hiện</option>
-                      <option>Đang thực hiện</option>
-                      <option>Hoàn thành</option>
-                      <option>Hủy</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label for="filter-tag">Tag</label>
-                    <select id="filter-tag">
-                      <option value="">Tất cả</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-              <p class="muted" id="team-filter-empty" hidden style="margin:8px 0 0">
-                Chưa có team nào — sang mục "Team &amp; Nhân sự" để khai báo team trước.
-              </p>
-            </section>
-          </div>
-
-          <section class="card" id="task-warnings-card" hidden>
-            <div class="task-warnings-row">
-              <button type="button" class="task-warning-chip task-warning-graded" id="warning-chip-no-score" hidden>
-                <span class="task-warning-count" id="warning-count-no-score">0</span>
-                <span>task chưa được chấm điểm</span>
+          <!-- Lọc nhanh theo cảnh báo: bốn thẻ luôn hiện (số 0 thì mờ) -->
+          <section id="task-warnings-card" class="tk-kpi-section" aria-label="Bộ lọc nhanh theo cảnh báo">
+            <div class="tk-kpi-head">
+              <span class="tk-kpi-label"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-filter"/></svg>Lọc nhanh theo cảnh báo (bấm vào thẻ để lọc)</span>
+              <button type="button" id="clear-quick-filter-btn" class="tk-link-btn" hidden><svg class="icon" aria-hidden="true"><use href="icons.svg#i-x"/></svg>Bỏ lọc nhanh</button>
+            </div>
+            <div class="tk-kpi-grid">
+              <button type="button" class="tk-kpi task-warning-chip task-warning-graded" id="warning-chip-no-score">
+                <span class="tk-kpi-count task-warning-count" id="warning-count-no-score">0</span>
+                <span class="tk-kpi-text"><b>Chưa được chấm điểm</b><small>Cần đánh giá kết quả KPI</small></span>
+                <svg class="icon" aria-hidden="true"><use href="icons.svg#i-sliders"/></svg>
               </button>
-              <button type="button" class="task-warning-chip task-warning-overdue" id="warning-chip-overdue" hidden>
-                <span class="task-warning-count" id="warning-count-overdue">0</span>
-                <span>task đã quá deadline chưa hoàn thành</span>
+              <button type="button" class="tk-kpi task-warning-chip task-warning-overdue" id="warning-chip-overdue">
+                <span class="tk-kpi-count task-warning-count" id="warning-count-overdue">0</span>
+                <span class="tk-kpi-text"><b>Đã quá deadline</b><small>Chưa hoàn thành đúng hạn</small></span>
+                <svg class="icon" aria-hidden="true"><use href="icons.svg#i-clock"/></svg>
               </button>
-              <button type="button" class="task-warning-chip task-warning-upcoming" id="warning-chip-upcoming" hidden>
-                <span class="task-warning-count" id="warning-count-upcoming">0</span>
-                <span>task sắp đến hạn deadline (trong 5 ngày)</span>
+              <button type="button" class="tk-kpi task-warning-chip task-warning-upcoming" id="warning-chip-upcoming">
+                <span class="tk-kpi-count task-warning-count" id="warning-count-upcoming">0</span>
+                <span class="tk-kpi-text"><b>Sắp đến hạn (5 ngày)</b><small>Cần theo dõi sát tiến độ</small></span>
+                <svg class="icon" aria-hidden="true"><use href="icons.svg#i-history"/></svg>
               </button>
-              <button type="button" class="task-warning-chip task-warning-urgent" id="warning-chip-urgent" hidden>
-                <span class="task-warning-count" id="warning-count-urgent">0</span>
-                <span>task có Việc cần xử lý gấp</span>
+              <button type="button" class="tk-kpi task-warning-chip task-warning-urgent" id="warning-chip-urgent">
+                <span class="tk-kpi-count task-warning-count" id="warning-count-urgent">0</span>
+                <span class="tk-kpi-text"><b>Việc cần xử lý gấp</b><small>Ưu tiên cao / Khẩn cấp</small></span>
+                <svg class="icon" aria-hidden="true"><use href="icons.svg#i-alert"/></svg>
               </button>
             </div>
           </section>
 
-          <section class="card">
-            <div class="row" style="justify-content:space-between;margin-bottom:12px">
-              <h2 style="margin:0">Danh sách nhiệm vụ</h2>
-              <!-- justify-content:flex-end — khi hiện nút "Thao tác với N đã
-                   chọn" (bulk-actions), hàng nút rộng ra vượt khung, tự xuống
-                   dòng (flex-wrap) và CĂN TRÁI mặc định, nhìn như "lệch sang
-                   trái" so với lúc chưa chọn gì (user phản hồi). Ép căn phải
-                   để dòng xuống vẫn giữ đúng vị trí bên phải. -->
-              <div class="row" style="justify-content:flex-end">
+          <section class="card tk-card">
+            <!-- Hàng 1: tìm kiếm + bộ lọc gọn + đặt lại -->
+            <div class="tk-filters">
+              <div class="tk-search">
+                <svg class="icon" aria-hidden="true"><use href="icons.svg#i-search"/></svg>
+                <input type="text" id="task-search" placeholder="Nhập từ khoá để tìm trong dữ liệu..." aria-label="Tìm kiếm" />
+              </div>
+              <label class="tk-filter"><span>Phân loại</span>
+                <select id="filter-tinh-chat"><option value="">Tất cả</option></select>
+              </label>
+              <label class="tk-filter"><span>Tính chất</span>
+                <select id="filter-khong-tinh-diem">
+                  <option value="">Tất cả</option>
+                  <option value="Không tính điểm">Không tính điểm</option>
+                  <option value="Đã chuyển">Đã chuyển</option>
+                </select>
+              </label>
+              <label class="tk-filter" id="filter-team-wrap"><span>Team</span>
+                <select id="filter-team"><option value="">Tất cả</option></select>
+              </label>
+              <label class="tk-filter"><span>Trạng thái</span>
+                <select id="filter-trang-thai">
+                  <option value="">Tất cả</option>
+                  <option>Chưa thực hiện</option>
+                  <option>Đang thực hiện</option>
+                  <option>Hoàn thành</option>
+                  <option>Hủy</option>
+                </select>
+              </label>
+              <label class="tk-filter"><span>Tag</span>
+                <select id="filter-tag"><option value="">Tất cả</option></select>
+              </label>
+              <button type="button" id="task-reset-filters" class="tk-ghost-btn" title="Đặt lại tất cả bộ lọc"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-undo"/></svg>Đặt lại</button>
+            </div>
+            <p class="muted" id="team-filter-empty" hidden style="margin:0 0 8px">
+              Chưa có team nào — sang mục "Team &amp; Nhân sự" để khai báo team trước.
+            </p>
+            <!-- Hàng 2: số kết quả + thao tác bảng -->
+            <div class="tk-subbar">
+              <div class="tk-count">Hiển thị <strong id="task-visible-count">0</strong> nhiệm vụ</div>
+              <div class="tk-actions">
                 <div class="bulk-actions write-action" id="bulk-actions" hidden>
                   <button type="button" id="bulk-actions-btn" class="btn-move-month" aria-haspopup="true" aria-expanded="false">
                     Thao tác với <span id="selected-task-count">0</span> task đã chọn
@@ -447,16 +441,14 @@
                     <button type="button" class="bulk-menu-item" id="task-col-menu-reset">Hiện tất cả</button>
                   </div>
                 </div>
-                <button id="export-btn" class="btn-export"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-download"/></svg>Xuất Excel</button>
-                <button id="download-task-template-btn" class="btn-edit"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-file-down"/></svg>File mẫu</button>
-                <input type="file" id="task-file-input" accept=".xlsx,.xls" hidden />
-                <button id="import-tasks-btn" class="write-action btn-exclude"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-upload"/></svg>Nhập Excel</button>
-                <button id="add-task-btn" class="write-action primary tbl-add-btn">+ Nhập task mới</button>
+                <div class="tk-btn-group">
+                  <button id="export-btn" class="btn-export"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-download"/></svg>Xuất Excel</button>
+                  <button id="download-task-template-btn" class="btn-edit"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-file-down"/></svg>File mẫu</button>
+                  <input type="file" id="task-file-input" accept=".xlsx,.xls" hidden />
+                  <button id="import-tasks-btn" class="write-action btn-exclude"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-upload"/></svg>Nhập Excel</button>
+                </div>
+                <button id="add-task-btn" class="write-action primary tbl-add-btn"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-plus"/></svg>Nhập task mới</button>
               </div>
-            </div>
-            <div class="row" style="margin-bottom:12px;align-items:center">
-              <label for="task-search" style="margin:0">Tìm kiếm</label>
-              <input type="text" id="task-search" placeholder="Nhập từ khoá để tìm trong dữ liệu..." style="min-width:280px" />
             </div>
             <!-- Thanh cuộn ngang PHÍA TRÊN bảng — bảng Nhiệm vụ có nhiều cột,
                  trước đây chỉ có thanh cuộn ở cuối bảng (phải cuộn dọc hết
@@ -500,9 +492,9 @@
                 </select>
               </div>
               <div class="row">
-                <button type="button" id="task-page-prev" class="small">‹ Trước</button>
+                <button type="button" id="task-page-prev" class="small"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg>Trước</button>
                 <span id="task-page-info" class="muted"></span>
-                <button type="button" id="task-page-next" class="small">Sau ›</button>
+                <button type="button" id="task-page-next" class="small">Sau<svg class="icon icon-after" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
               </div>
             </div>
           </section>
@@ -593,9 +585,9 @@
                 </select>
               </div>
               <div class="row">
-                <button type="button" id="member-page-prev" class="small">‹ Trước</button>
+                <button type="button" id="member-page-prev" class="small"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg>Trước</button>
                 <span id="member-page-info" class="muted"></span>
-                <button type="button" id="member-page-next" class="small">Sau ›</button>
+                <button type="button" id="member-page-next" class="small">Sau<svg class="icon icon-after" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
               </div>
             </div>
           </section>
@@ -632,9 +624,9 @@
                 </select>
               </div>
               <div class="row">
-                <button type="button" id="compliance-page-prev" class="small">‹ Trước</button>
+                <button type="button" id="compliance-page-prev" class="small"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg>Trước</button>
                 <span id="compliance-page-info" class="muted"></span>
-                <button type="button" id="compliance-page-next" class="small">Sau ›</button>
+                <button type="button" id="compliance-page-next" class="small">Sau<svg class="icon icon-after" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
               </div>
             </div>
           </section>
@@ -677,9 +669,9 @@
                 </select>
               </div>
               <div class="row">
-                <button type="button" id="noiquy-page-prev" class="small">‹ Trước</button>
+                <button type="button" id="noiquy-page-prev" class="small"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg>Trước</button>
                 <span id="noiquy-page-info" class="muted"></span>
-                <button type="button" id="noiquy-page-next" class="small">Sau ›</button>
+                <button type="button" id="noiquy-page-next" class="small">Sau<svg class="icon icon-after" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
               </div>
             </div>
           </section>
@@ -716,9 +708,9 @@
                 </select>
               </div>
               <div class="row">
-                <button type="button" id="training-page-prev" class="small">‹ Trước</button>
+                <button type="button" id="training-page-prev" class="small"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg>Trước</button>
                 <span id="training-page-info" class="muted"></span>
-                <button type="button" id="training-page-next" class="small">Sau ›</button>
+                <button type="button" id="training-page-next" class="small">Sau<svg class="icon icon-after" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
               </div>
             </div>
           </section>
@@ -755,9 +747,9 @@
                 </select>
               </div>
               <div class="row">
-                <button type="button" id="support-page-prev" class="small">‹ Trước</button>
+                <button type="button" id="support-page-prev" class="small"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg>Trước</button>
                 <span id="support-page-info" class="muted"></span>
-                <button type="button" id="support-page-next" class="small">Sau ›</button>
+                <button type="button" id="support-page-next" class="small">Sau<svg class="icon icon-after" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
               </div>
             </div>
           </section>
@@ -792,9 +784,9 @@
                 </select>
               </div>
               <div class="row">
-                <button type="button" id="danhgia-page-prev" class="small">‹ Trước</button>
+                <button type="button" id="danhgia-page-prev" class="small"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg>Trước</button>
                 <span id="danhgia-page-info" class="muted"></span>
-                <button type="button" id="danhgia-page-next" class="small">Sau ›</button>
+                <button type="button" id="danhgia-page-next" class="small">Sau<svg class="icon icon-after" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
               </div>
             </div>
           </section>
@@ -831,9 +823,9 @@
                 </select>
               </div>
               <div class="row">
-                <button type="button" id="attendance-page-prev" class="small">‹ Trước</button>
+                <button type="button" id="attendance-page-prev" class="small"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg>Trước</button>
                 <span id="attendance-page-info" class="muted"></span>
-                <button type="button" id="attendance-page-next" class="small">Sau ›</button>
+                <button type="button" id="attendance-page-next" class="small">Sau<svg class="icon icon-after" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
               </div>
             </div>
           </section>
@@ -912,9 +904,9 @@
                 </select>
               </div>
               <div class="row">
-                <button type="button" id="incident-page-prev" class="small">‹ Trước</button>
+                <button type="button" id="incident-page-prev" class="small"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg>Trước</button>
                 <span id="incident-page-info" class="muted"></span>
-                <button type="button" id="incident-page-next" class="small">Sau ›</button>
+                <button type="button" id="incident-page-next" class="small">Sau<svg class="icon icon-after" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
               </div>
             </div>
           </section>
@@ -951,9 +943,9 @@
                 </select>
               </div>
               <div class="row">
-                <button type="button" id="ticket-page-prev" class="small">‹ Trước</button>
+                <button type="button" id="ticket-page-prev" class="small"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg>Trước</button>
                 <span id="ticket-page-info" class="muted"></span>
-                <button type="button" id="ticket-page-next" class="small">Sau ›</button>
+                <button type="button" id="ticket-page-next" class="small">Sau<svg class="icon icon-after" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
               </div>
             </div>
           </section>
@@ -990,9 +982,9 @@
                 </select>
               </div>
               <div class="row">
-                <button type="button" id="creation-rate-page-prev" class="small">‹ Trước</button>
+                <button type="button" id="creation-rate-page-prev" class="small"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg>Trước</button>
                 <span id="creation-rate-page-info" class="muted"></span>
-                <button type="button" id="creation-rate-page-next" class="small">Sau ›</button>
+                <button type="button" id="creation-rate-page-next" class="small">Sau<svg class="icon icon-after" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
               </div>
             </div>
           </section>
@@ -1060,9 +1052,9 @@
                 </select>
               </div>
               <div class="row">
-                <button type="button" id="roadmap-page-prev" class="small">‹ Trước</button>
+                <button type="button" id="roadmap-page-prev" class="small"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg>Trước</button>
                 <span id="roadmap-page-info" class="muted"></span>
-                <button type="button" id="roadmap-page-next" class="small">Sau ›</button>
+                <button type="button" id="roadmap-page-next" class="small">Sau<svg class="icon icon-after" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
               </div>
             </div>
           </section>
@@ -1202,9 +1194,9 @@
                   </select>
                 </div>
                 <div class="row">
-                  <button type="button" id="sft-page-prev" class="small">‹ Trước</button>
+                  <button type="button" id="sft-page-prev" class="small"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg>Trước</button>
                   <span id="sft-page-info" class="muted"></span>
-                  <button type="button" id="sft-page-next" class="small">Sau ›</button>
+                  <button type="button" id="sft-page-next" class="small">Sau<svg class="icon icon-after" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
                 </div>
               </div>
               <div class="sys-ft-legend" id="sys-ft-legend"></div>
@@ -1384,9 +1376,9 @@
                   </select>
                 </div>
                 <div class="row">
-                  <button type="button" id="sun-page-prev" class="small">‹ Trước</button>
+                  <button type="button" id="sun-page-prev" class="small"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg>Trước</button>
                   <span id="sun-page-info" class="muted"></span>
-                  <button type="button" id="sun-page-next" class="small">Sau ›</button>
+                  <button type="button" id="sun-page-next" class="small">Sau<svg class="icon icon-after" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
                 </div>
               </div>
             </section>
@@ -1600,9 +1592,9 @@
                 </select>
               </div>
               <div class="row">
-                <button type="button" id="fr-page-prev" class="small">‹ Trước</button>
+                <button type="button" id="fr-page-prev" class="small"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg>Trước</button>
                 <span id="fr-page-info" class="muted"></span>
-                <button type="button" id="fr-page-next" class="small">Sau ›</button>
+                <button type="button" id="fr-page-next" class="small">Sau<svg class="icon icon-after" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
               </div>
             </div>
           </section>
@@ -2272,9 +2264,9 @@
                   </select>
                 </div>
                 <div class="row">
-                  <button type="button" id="ot-page-prev" class="small">‹ Trước</button>
+                  <button type="button" id="ot-page-prev" class="small"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg>Trước</button>
                   <span id="ot-page-info" class="muted"></span>
-                  <button type="button" id="ot-page-next" class="small">Sau ›</button>
+                  <button type="button" id="ot-page-next" class="small">Sau<svg class="icon icon-after" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
                 </div>
               </div>
             </section>
@@ -2376,9 +2368,9 @@
                   </select>
                 </div>
                 <div class="row">
-                  <button type="button" id="otsum-page-prev" class="small">‹ Trước</button>
+                  <button type="button" id="otsum-page-prev" class="small"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg>Trước</button>
                   <span id="otsum-page-info" class="muted"></span>
-                  <button type="button" id="otsum-page-next" class="small">Sau ›</button>
+                  <button type="button" id="otsum-page-next" class="small">Sau<svg class="icon icon-after" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
                 </div>
               </div>
             </section>
@@ -2465,9 +2457,9 @@
                   </select>
                 </div>
                 <div class="row">
-                  <button type="button" id="cbnv-page-prev" class="small">‹ Trước</button>
+                  <button type="button" id="cbnv-page-prev" class="small"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg>Trước</button>
                   <span id="cbnv-page-info" class="muted"></span>
-                  <button type="button" id="cbnv-page-next" class="small">Sau ›</button>
+                  <button type="button" id="cbnv-page-next" class="small">Sau<svg class="icon icon-after" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
                 </div>
               </div>
             </section>
@@ -2656,8 +2648,8 @@
             <h2 id="pv-title" style="margin:0">Xem trước</h2>
             <span id="pv-pos" class="muted"></span>
             <div class="pv-nav">
-              <button type="button" class="small" id="pv-prev" title="Slide trước (←)">‹ Trước</button>
-              <button type="button" class="small" id="pv-next" title="Slide sau (→)">Sau ›</button>
+              <button type="button" class="small" id="pv-prev" title="Slide trước (←)"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg>Trước</button>
+              <button type="button" class="small" id="pv-next" title="Slide sau (→)">Sau<svg class="icon icon-after" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
             </div>
           </div>
           <div id="pv-editbar" class="pv-editbar" hidden></div>
@@ -3012,9 +3004,9 @@
                 </select>
               </div>
               <div class="row">
-                <button type="button" id="users-config-page-prev" class="small">‹ Trước</button>
+                <button type="button" id="users-config-page-prev" class="small"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg>Trước</button>
                 <span id="users-config-page-info" class="muted"></span>
-                <button type="button" id="users-config-page-next" class="small">Sau ›</button>
+                <button type="button" id="users-config-page-next" class="small">Sau<svg class="icon icon-after" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
               </div>
             </div>
           </section>
@@ -3102,9 +3094,9 @@
                 </select>
               </div>
               <div class="row">
-                <button type="button" id="department-config-page-prev" class="small">‹ Trước</button>
+                <button type="button" id="department-config-page-prev" class="small"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg>Trước</button>
                 <span id="department-config-page-info" class="muted"></span>
-                <button type="button" id="department-config-page-next" class="small">Sau ›</button>
+                <button type="button" id="department-config-page-next" class="small">Sau<svg class="icon icon-after" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
               </div>
             </div>
           </section>
@@ -3381,9 +3373,9 @@
                 </select>
               </div>
               <div class="row">
-                <button type="button" id="al-page-prev" class="small">‹ Trước</button>
+                <button type="button" id="al-page-prev" class="small"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg>Trước</button>
                 <span id="al-page-info" class="muted"></span>
-                <button type="button" id="al-page-next" class="small">Sau ›</button>
+                <button type="button" id="al-page-next" class="small">Sau<svg class="icon icon-after" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
               </div>
             </div>
           </section>
@@ -4001,6 +3993,22 @@
     </div>
   </dialog>
 
+  <dialog id="create-period-dialog" class="tk-small-dialog">
+    <button type="button" class="dialog-close-x" aria-label="Đóng">×</button>
+    <div class="dialog-body">
+      <h2 style="margin:0">Tạo tháng backlog mới</h2>
+      <p class="muted" style="margin:6px 0 14px">Nhập năm và tháng của kỳ backlog cần tạo.</p>
+      <div class="field-row">
+        <div><label for="new-year">Năm</label><input id="new-year" type="number" style="width:100%" /></div>
+        <div><label for="new-month">Tháng</label><input id="new-month" type="number" min="1" max="12" style="width:100%" /></div>
+      </div>
+      <div class="actions" style="margin-top:16px">
+        <button type="button" id="create-period-cancel">Hủy</button>
+        <button id="create-period-btn" class="admin-only-action primary"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-check"/></svg>Tạo tháng</button>
+      </div>
+    </div>
+  </dialog>
+
   <dialog id="task-dialog">
     <button type="button" class="dialog-close-x" aria-label="Đóng">×</button>
     <form id="task-form">
@@ -4443,5 +4451,6 @@
   <script src="js/21-row-actions.js"></script>
   <script src="js/22-table-columns.js"></script>
   <script src="js/23-sticky-hscroll.js"></script>
+  <script src="js/24-task-page.js"></script>
 </body>
 </html>

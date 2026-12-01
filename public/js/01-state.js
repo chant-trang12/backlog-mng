@@ -1,4 +1,14 @@
 // Icon SVG từ sprite public/icons.svg — KHÔNG dùng emoji làm icon.
+// Escape giá trị người dùng nhập trước khi chèn vào innerHTML (nội dung và
+// thuộc tính có dấu nháy kép/đơn). null/undefined -> chuỗi rỗng.
+const escapeHtml = (v) =>
+  String(v ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+const escapeHtmlBr = (v) => escapeHtml(v).replace(/\n/g, "<br/>");
 const svgIcon = (id, cls = "") =>
   `<svg class="icon${cls ? ` ${cls}` : ""}" aria-hidden="true"><use href="icons.svg#${id}"/></svg>`;
 
@@ -449,7 +459,7 @@ function renderNatureBadges(value) {
     .split(",")
     .map((v) => v.trim())
     .filter(Boolean);
-  const badges = items.map((item) => `<span ${categoryBadgeAttrs(item)}>${item}</span>`).join("");
+  const badges = items.map((item) => `<span ${categoryBadgeAttrs(item)}>${escapeHtml(item)}</span>`).join("");
   return badges ? `<div class="badge-group">${badges}</div>` : "";
 }
 

@@ -156,13 +156,13 @@ function renderReplacementInfoNote(t) {
   if (t.thay_cho_task_id) {
     const original = state.tasksAll.find((x) => x.id === t.thay_cho_task_id);
     if (original) {
-      html += `<div class="auto-cancel-note">Thay thế cho nhiệm vụ đã hủy: "${original.nhiem_vu}".</div>`;
+      html += `<div class="auto-cancel-note">Thay thế cho nhiệm vụ đã hủy: "${escapeHtml(original.nhiem_vu)}".</div>`;
     }
   }
   if (t.thay_the_task_id) {
     const replacement = state.tasksAll.find((x) => x.id === t.thay_the_task_id);
     if (replacement) {
-      html += `<div class="auto-cancel-note">Đã được thay thế bởi nhiệm vụ: "${replacement.nhiem_vu}".</div>`;
+      html += `<div class="auto-cancel-note">Đã được thay thế bởi nhiệm vụ: "${escapeHtml(replacement.nhiem_vu)}".</div>`;
     }
   } else if (t.trang_thai === "Hủy") {
     html += `<div class="auto-cancel-note auto-cancel-note-huy">Nhiệm vụ đã Xin hủy.</div>`;
@@ -182,6 +182,8 @@ function renderTasks() {
   // lý do ẩn ở trên) — để 2 dòng "trống"/"không khớp bộ lọc" bên dưới luôn
   // colspan đúng, không cần cộng trừ thủ công mỗi khi thêm/ẩn cột.
   const colCount = document.querySelectorAll("#task-table thead th:not([hidden])").length;
+  const visibleCountEl = document.getElementById("task-visible-count");
+  if (visibleCountEl) visibleCountEl.textContent = String(state.tasks.length);
   if (state.tasksAll.length === 0) {
     el.taskTbody.innerHTML = `<tr><td colspan="${colCount}" class="muted" style="text-align:center;padding:16px">Chưa có task nào trong tháng này.</td></tr>`;
     updateTaskSelectionUI();
@@ -217,39 +219,39 @@ function renderTasks() {
     <tr data-id="${t.id}" class="${urgentRowClass.trim()}" title="${t.co_viec_xu_ly_gap ? "Có nhân sự đang bị đánh dấu Việc cần xử lý gấp" : ""}">
       <td><input type="checkbox" class="task-row-checkbox" ${state.selectedTaskIds.has(t.id) ? "checked" : ""} /></td>
       <td data-col="stt" ${colHidden("stt")}>${pageStart + i + 1}</td>
-      <td data-col="tag" ${colHidden("tag")}>${t.tag ? `<span ${tagBadgeAttrs(t.tag)}>${t.tag}</span>` : ""}</td>
+      <td data-col="tag" ${colHidden("tag")}>${t.tag ? `<span ${tagBadgeAttrs(t.tag)}>${escapeHtml(t.tag)}</span>` : ""}</td>
       <td data-col="phan_loai" ${colHidden("phan_loai")}>${renderNatureBadges(t.tinh_chat)}</td>
-      <td data-col="team" ${colHidden("team")}><span class="status-badge ${teamColorClass(t.team)}">${t.team}</span></td>
-      <td>${t.nhiem_vu}${renderReplacementInfoNote(t)}</td>
-      <td data-col="dod" ${colHidden("dod")}>${(t.dod ?? "").replace(/\n/g, "<br/>")}</td>
+      <td data-col="team" ${colHidden("team")}><span class="status-badge ${teamColorClass(t.team)}">${escapeHtml(t.team)}</span></td>
+      <td>${escapeHtml(t.nhiem_vu)}${renderReplacementInfoNote(t)}</td>
+      <td data-col="dod" ${colHidden("dod")}>${escapeHtmlBr(t.dod)}</td>
       <td data-col="deadline" ${colHidden("deadline")}>${formatDateDisplay(t.deadline)}</td>
       <td data-col="hoan_thanh" ${colHidden("hoan_thanh")}>
         <span class="progress-bar"><span style="width:${Math.min(100, Math.max(0, t.phan_tram_hoan_thanh))}%"></span></span>${t.phan_tram_hoan_thanh}%
       </td>
-      <td data-col="trang_thai" ${colHidden("trang_thai")}><span class="status-badge ${statusClass}">${t.trang_thai}</span></td>
-      <td data-col="dau_moi_phoi_hop" ${colHidden("dau_moi_phoi_hop")}>${t.dau_moi_phoi_hop ?? ""}</td>
+      <td data-col="trang_thai" ${colHidden("trang_thai")}><span class="status-badge ${statusClass}">${escapeHtml(t.trang_thai)}</span></td>
+      <td data-col="dau_moi_phoi_hop" ${colHidden("dau_moi_phoi_hop")}>${escapeHtml(t.dau_moi_phoi_hop)}</td>
       <td data-col="tien_do" ${colHidden("tien_do")}>
-        ${(t.tien_do ?? "").replace(/\n/g, "<br/>")}
+        ${escapeHtmlBr(t.tien_do)}
         ${renderProgressHistory(t)}
       </td>
       <td data-col="tinh_chat" ${colHidden("tinh_chat")}>
         <div class="badge-group">
-          ${t.khong_tinh_diem ? `<span class="status-badge tinh-chat-khong-tinh-diem">${t.khong_tinh_diem}</span>` : ""}
+          ${t.khong_tinh_diem ? `<span class="status-badge tinh-chat-khong-tinh-diem">${escapeHtml(t.khong_tinh_diem)}</span>` : ""}
           ${t.da_chuyen_thang ? `<span class="status-badge tinh-chat-da-chuyen" title="Đã chuyển sang tháng sau, không thể chuyển tiếp">Đã chuyển</span>` : ""}
         </div>
       </td>
       <td data-col="danh_gia_phan_tram" ${colHidden("danh_gia_phan_tram")} style="position:relative">
         ${
           t.prev_cpo_danh_gia !== null
-            ? `<span class="cell-prev-badge" title="Đánh giá gần nhất (tháng trước): ${t.prev_cpo_danh_gia}%${t.prev_cpo_graded_at ? " — " + fmtGradedAt(t.prev_cpo_graded_at) : ""}${t.prev_cpo_graded_by ? " · " + t.prev_cpo_graded_by : ""}">↩ ${t.prev_cpo_danh_gia}%</span>`
+            ? `<span class="cell-prev-badge" title="${escapeHtml(`Đánh giá gần nhất (tháng trước): ${t.prev_cpo_danh_gia}%${t.prev_cpo_graded_at ? " — " + fmtGradedAt(t.prev_cpo_graded_at) : ""}${t.prev_cpo_graded_by ? " · " + t.prev_cpo_graded_by : ""}`)}">${svgIcon("i-undo")}${t.prev_cpo_danh_gia}%</span>`
             : ""
         }
         ${t.cpo_danh_gia !== null ? t.cpo_danh_gia + "%" : ""}
         ${renderGradingHistory(t, "percent")}
       </td>
       <td data-col="danh_gia_noi_dung" ${colHidden("danh_gia_noi_dung")}>
-        ${(t.cpo_comment ?? "").replace(/\n/g, "<br/>")}
-        ${t.cpo_graded_at ? `<div class="cell-graded-at"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-clock"/></svg>${fmtGradedAt(t.cpo_graded_at)}${t.cpo_graded_by ? " · " + t.cpo_graded_by : ""}</div>` : ""}
+        ${escapeHtmlBr(t.cpo_comment)}
+        ${t.cpo_graded_at ? `<div class="cell-graded-at"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-clock"/></svg>${escapeHtml(fmtGradedAt(t.cpo_graded_at))}${t.cpo_graded_by ? " · " + escapeHtml(t.cpo_graded_by) : ""}</div>` : ""}
         ${renderGradingHistory(t, "content")}
       </td>
       <td><div class="actions-cell">
