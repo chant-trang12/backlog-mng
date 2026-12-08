@@ -1,3 +1,4 @@
+import { fitScale, type FitPara } from "./pptxFit.js";
 import JSZip from "jszip";
 import type { FillData } from "./pptx.service.js";
 
@@ -130,7 +131,9 @@ export interface PShape {
   x: number; y: number; w: number; h: number; rot?: number;
   anchor?: string; fill?: string; line?: string; lineW?: number; geom?: string;
   insets?: [number, number, number, number];
-  scale?: number; // normAutofit fontScale
+  scale?: number; // normAutofit fontScale (đã tính cả co chữ cho vừa khung)
+  spid?: string; // cNvPr id của khung trong slide (để file xuất co đúng khung đó)
+  overflow?: boolean; // co tối đa vẫn tràn khung -> cảnh báo rút gọn nội dung
   paras?: PPara[];
   codes?: string[];
   cols?: number[];
@@ -138,7 +141,7 @@ export interface PShape {
   src?: string; code?: string; caption?: string; has_image?: boolean; url?: string;
   deco?: boolean; // hình trang trí từ layout/master
 }
-export interface PSlide { no: number; bg?: { color?: string; image?: string; css?: string }; shapes: PShape[]; notes?: PPara[] } // notes: ghi chú thuyết trình (khung Notes dưới slide)
+export interface PSlide { no: number; file?: string; bg?: { color?: string; image?: string; css?: string }; shapes: PShape[]; notes?: PPara[] } // notes: ghi chú thuyết trình (khung Notes dưới slide)
 export interface PreviewModel { slide_w: number; slide_h: number; slides: PSlide[]; media: Record<string, string> } // media: khoá -> data URI (ảnh nền/ảnh trong mẫu, dùng chung nhiều slide)
 
 const TOKEN_RE = /\{\{\s*([\p{L}\p{N}_]+)(?:\.([\p{L}\p{N}_]+))?\s*\}\}/gu;
@@ -366,12 +369,32 @@ async function renderTree(tree: XNode, ctx: Ctx, rels: Map<string, { type: strin
       const bp = kid(tx, "a:bodyPr");
       const codes = new Set<string>();
       const fs = kid(bp, "a:normAutofit")?.a.fontScale;
+      const insets: [number, number, number, number] = [num(bp?.a.lIns, 91440), num(bp?.a.tIns, 45720), num(bp?.a.rIns, 91440), num(bp?.a.bIns, 45720)];
+      const filled = fillParagraphs(paras, { ...inh, lst: [kid(tx, "a:lstStyle")!, ...inh.lst].filter(Boolean) }, ctx.theme, ctx.data, !!ph, codes);
+      let scale = fs ? num(fs) / 100000 : undefined;
+      let overflow: boolean | undefined;
+      // Khung chứa nội dung báo cáo (có mã đầu mục, không tự giãn khung spAutoFit): co chữ cho vừa khung.
+      if (!decoOnly && codes.size && !kid(bp, "a:spAutoFit") && bp?.a.wrap !== "none") {
+        const fp: FitPara[] = filled.map((p) => ({
+          text: p.runs.map((r) => r.t).join(""),
+          sz: Math.max(...p.runs.map((r) => r.sz ?? 0), p.sz ?? 0) || 18,
+          bold: p.runs.some((r) => r.b),
+          indentPt: (p.marL ?? 0) / 12700,
+          line: p.line,
+          bullet: !!p.bullet,
+        }));
+        const fit = fitScale(fp, (xf.w - insets[0] - insets[2]) / 12700, (xf.h - insets[1] - insets[3]) / 12700, scale ?? 1);
+        if (fit.scale < (scale ?? 1)) scale = fit.scale;
+        if (!fit.fits) overflow = true;
+      }
       out.push({
         ...base,
         anchor: bp?.a.anchor ?? "t",
-        insets: [num(bp?.a.lIns, 91440), num(bp?.a.tIns, 45720), num(bp?.a.rIns, 91440), num(bp?.a.bIns, 45720)],
-        scale: fs ? num(fs) / 100000 : undefined,
-        paras: fillParagraphs(paras, { ...inh, lst: [kid(tx, "a:lstStyle")!, ...inh.lst].filter(Boolean) }, ctx.theme, ctx.data, !!ph, codes),
+        insets,
+        scale,
+        overflow,
+        spid: kid(kid(el, "p:nvSpPr"), "p:cNvPr")?.a.id,
+        paras: filled,
         codes: [...codes],
       });
     } else if (el.n === "p:pic") {
@@ -558,7 +581,19 @@ export async function buildPreviewModel(template: Buffer, data: FillData, opts: 
         if (paras.some((p) => p.runs.some((r) => r.t.trim()) || p.code)) notes = paras;
       }
     }
-    model.slides.push({ no, bg, shapes, notes });
+    model.slides.push({ no, file: name, bg, shapes, notes });
   }
   return model;
+}
+
+// Tỉ lệ co chữ của từng khung (theo file slide + cNvPr id) — file xuất dùng để ghi <a:normAutofit fontScale>, khớp bản xem trước.
+export function fitScalesOf(model: PreviewModel): Map<string, Map<string, number>> {
+  const out = new Map<string, Map<string, number>>();
+  for (const s of model.slides) {
+    if (!s.file) continue;
+    const m = new Map<string, number>();
+    for (const sh of s.shapes) if (sh.t === "text" && sh.spid && !sh.deco && sh.scale !== undefined && sh.scale < 1) m.set(sh.spid, sh.scale);
+    if (m.size) out.set(s.file, m);
+  }
+  return out;
 }

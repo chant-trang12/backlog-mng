@@ -164,6 +164,7 @@ function pvShapeHtml(sh) {
   const k = sh.scale ?? 1;
   const editable = (sh.codes ?? []).some((c) => ["paragraph", "list"].includes(pxField(c)?.kind));
   const cls = ["pv-shape", "pv-text-shape"];
+  if (sh.overflow) cls.push("pv-overflow");
   if (sh.codes?.length) cls.push("pv-hit");
   if (sh.codes?.length && !hasText && editable) cls.push("pv-empty");
   const inner = (sh.paras ?? []).map((p) => pvParaHtml(p, null)).join("");
@@ -188,7 +189,21 @@ function pvRenderSlide() {
   pvQ("pv-next").disabled = pv.no >= pv.model.slides.length;
   pvFit();
   pvMarkActive();
-  // Cỡ chữ giữ đúng như file mẫu (cỡ gốc × fontScale của normAutofit nếu có) — KHÔNG tự co thêm: chữ dài hơn khung thì tràn ra như khi mở file xuất bằng PowerPoint.
+  // Cỡ chữ: khung có nội dung báo cáo đã được server co vừa khung (cùng tỉ lệ với file xuất). Đo lại thực tế: còn tràn khung
+  // (nội dung quá dài so với khung, co tối đa vẫn không vừa) -> viền đỏ + cảnh báo ở cột phải để người nhập rút gọn / tách ý.
+  pv.overflow = new Set();
+  el.querySelectorAll(".pv-text-shape").forEach((box) => {
+    const t = box.querySelector(".pv-text");
+    if (!t || !box.dataset.code) return;
+    // Chiều cao nội dung thật = tổng chiều cao các đoạn + lề trong của khung.
+    const cs = getComputedStyle(t);
+    const contentH = [...t.children].reduce((h, c) => h + c.offsetHeight, 0) + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    if (box.classList.contains("pv-overflow") || contentH > box.clientHeight + 2) {
+      box.classList.add("pv-overflow");
+      pv.overflow.add(box.dataset.code);
+    }
+  });
+  pvRenderSide();
 }
 // Ghi chú thuyết trình (khung Notes dưới slide): hiện ngay dưới slide, bấm vào để sửa / góp ý như các đầu mục khác.
 function pvRenderNotes(slide) {
@@ -424,7 +439,8 @@ function pvRenderSide() {
         .map((f) => {
           const cm = pvCommentsOf(f.code);
           const open = pxOpenOf(cm);
-          return `<button type="button" class="pv-field${f.code === pv.code ? " is-active" : ""}" data-code="${pxEsc(f.code)}"><span class="pv-field-name">${pxEsc(f.label)}</span><i class="${f.kind === "auto" || f.filled ? "ok" : "warn"}">${f.kind === "auto" ? "Tự điền" : f.filled ? "Đã nhập" : "Trống"}</i>${cm.length ? `<em class="${open ? "has-open" : ""}">💬 ${open || cm.length}</em>` : ""}</button>`;
+          const over = pv.overflow?.has(f.code);
+          return `<button type="button" class="pv-field${f.code === pv.code ? " is-active" : ""}" data-code="${pxEsc(f.code)}"><span class="pv-field-name">${pxEsc(f.label)}</span>${over ? '<i class="over" title="Nội dung dài hơn khung trên slide — đã co chữ tối đa vẫn không vừa">Tràn khung</i>' : ""}<i class="${f.kind === "auto" || f.filled ? "ok" : "warn"}">${f.kind === "auto" ? "Tự điền" : f.filled ? "Đã nhập" : "Trống"}</i>${cm.length ? `<em class="${open ? "has-open" : ""}">💬 ${open || cm.length}</em>` : ""}</button>`;
         })
         .join("")
     : '<p class="muted" style="margin:6px 0">Slide này không có đầu mục nhập liệu.</p>';
@@ -445,7 +461,10 @@ function pvRenderSide() {
       }
       <div class="pv-cm-form write-action"><textarea id="pv-cm-input" rows="3" placeholder="Viết góp ý cho đầu mục này…"></textarea><button type="button" class="small primary" id="pv-cm-add">Gửi góp ý</button></div></div>`
     : `<p class="muted pv-pick-hint">Bấm vào nội dung trên slide (hoặc chọn một đầu mục ở trên) để xem và viết góp ý${pv.ro ? "" : ". Đoạn văn, danh sách và ô bảng còn sửa trực tiếp được"}.</p>`;
-  side.innerHTML = `<div class="pv-side-title">Slide ${pv.no}${pv.ro ? ' <span class="pptx-pill muted-pill">Chỉ xem + góp ý</span>' : ""}</div><div class="pv-fields">${list}</div>${thread}`;
+  const warn = pv.overflow?.size
+    ? `<div class="pv-over-warn">⚠ Có ${pv.overflow.size} đầu mục <b>dài hơn khung</b> trên slide: chữ đã được co nhỏ tối đa nhưng vẫn tràn. Nên rút gọn nội dung, gộp ý hoặc tách sang slide khác.</div>`
+    : "";
+  side.innerHTML = `<div class="pv-side-title">Slide ${pv.no}${pv.ro ? ' <span class="pptx-pill muted-pill">Chỉ xem + góp ý</span>' : ""}</div>${warn}<div class="pv-fields">${list}</div>${thread}`;
 }
 pvQ("pv-side")?.addEventListener("click", async (e) => {
   const fb = e.target.closest(".pv-field");
