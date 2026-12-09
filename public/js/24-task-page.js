@@ -87,13 +87,14 @@
   syncZero();
 })();
 
-// Bấm "Xem chi tiết DOD" hoặc bấm vào dòng -> mở ngăn kéo sửa task (như thiết kế).
+// Bấm "Xem chi tiết DOD" -> mở ngăn kéo sửa task (như thiết kế).
+// User yêu cầu: bấm vào DÒNG KHÔNG mở popup sửa nhiệm vụ — chỉ khi nhấn nút
+// "Sửa" (hoặc nút "Xem chi tiết DOD" này, là nút bấm tường minh).
 // Nút Sửa bị ẩn theo vai trò (offsetParent null) thì không mở.
 document.getElementById("task-tbody").addEventListener("click", (e) => {
+  if (!e.target.closest(".tk-dod-toggle")) return;
   const tr = e.target.closest("tr[data-id]");
   if (!tr) return;
-  const viaDod = e.target.closest(".tk-dod-toggle");
-  if (!viaDod && e.target.closest("button, a, input, select, textarea, label, .ra-menu, .grade-history-list")) return;
   const edit = tr.querySelector(".edit-btn");
   if (edit && edit.offsetParent !== null) edit.click();
 });
