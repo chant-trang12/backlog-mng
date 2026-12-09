@@ -79,7 +79,7 @@
     // hiển thị: Thao tác lên ngay sau các cột khoá.
     row.dataset.tcOriginal = keys.join(",");
     const rest = keys.filter((k) => k !== "actions");
-    row.dataset.tcDefault = (keys.includes("actions") ? [...rest.slice(0, locked), "actions", ...rest.slice(locked)] : keys).join(",");
+    row.dataset.tcDefault = (keys.includes("actions") && table.id !== "task-table" ? [...rest.slice(0, locked), "actions", ...rest.slice(locked)] : keys).join(",");
     row.dataset.tcInit = "1";
     return true;
   }
@@ -190,7 +190,7 @@
     const lastIsActions = ALLOWLIST.includes(table.id) && row?.dataset.tcInit
       ? row.lastElementChild?.dataset.tcKey === "actions"
       : true;
-    const pin = ALLOWLIST.includes(table.id) && !!loadPrefs(table.id).pin;
+    const pin = ALLOWLIST.includes(table.id) && (loadPrefs(table.id).pin ?? table.id === "task-table");
     table.classList.toggle("tc-actions-pin", lastIsActions && pin);
     table.classList.toggle("tc-actions-hover", lastIsActions && !pin);
   }
@@ -303,7 +303,7 @@
         })
         .join("")}</ol>
       ${hasAct ? `<label class="tc-pin${actionsLast ? "" : " is-disabled"}">
-        <input type="checkbox" class="tc-pin-input" ${prefs.pin ? "checked" : ""} ${actionsLast ? "" : "disabled"} />
+        <input type="checkbox" class="tc-pin-input" ${(prefs.pin ?? table.id === "task-table") ? "checked" : ""} ${actionsLast ? "" : "disabled"} />
         Ghim cột Thao tác bên phải
         <span class="muted">${actionsLast ? "Tắt: nút thao tác hiện khi rê chuột vào dòng" : "Chỉ áp dụng khi Thao tác là cột cuối"}</span>
       </label>` : ""}

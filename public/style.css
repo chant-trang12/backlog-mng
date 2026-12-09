@@ -1588,8 +1588,6 @@ th {
    trong Danh sách nhiệm vụ, không phải bấm chip cảnh báo mới thấy. Không
    còn cột nào sticky trong bảng này nữa nên chỉ cần set ở cấp <tr> — td
    không có background riêng sẽ tự để lộ nền của tr. */
-#task-table tbody tr.task-row-urgent { background: color-mix(in srgb, var(--delete) 10%, var(--card-bg)); }
-#task-table tbody tr.task-row-urgent:hover { background: color-mix(in srgb, var(--delete) 16%, var(--card-bg)); }
 
 /* Thống kê tổng quan Yêu cầu tính năng — 4 thẻ số liệu + 3 khung biểu đồ,
    đặt giữa ô Tìm kiếm và bảng dữ liệu (renderFeatureRequestStats(),

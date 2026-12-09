@@ -11,22 +11,24 @@ const TASK_TOGGLEABLE_COLUMNS = [
   { key: "tag", label: "Tag" },
   { key: "phan_loai", label: "Phân loại" },
   { key: "team", label: "Team" },
-  { key: "dod", label: "DoD" },
+  { key: "dod", label: "DoD (Tiêu chí hoàn thành)" },
   { key: "deadline", label: "Deadline" },
   { key: "hoan_thanh", label: "% Hoàn thành" },
   { key: "trang_thai", label: "Trạng thái" },
   { key: "dau_moi_phoi_hop", label: "Đầu mối phối hợp" },
   { key: "tien_do", label: "Tiến độ" },
   { key: "tinh_chat", label: "Tính chất" },
-  { key: "danh_gia_phan_tram", label: "% Đánh giá" },
+  { key: "danh_gia_phan_tram", label: "Điểm" },
   { key: "danh_gia_noi_dung", label: "Nội dung đánh giá" },
 ];
-const TASK_COL_LS_KEY = "backlog.taskColumns.hiddenV1";
+const TASK_COL_LS_KEY = "backlog.taskColumns.hiddenV2";
+// Mặc định chỉ hiện các cột như bản thiết kế; cột còn lại bật lại ở "Cột hiển thị".
+const TASK_DEFAULT_HIDDEN = ["trang_thai", "dau_moi_phoi_hop", "tien_do", "tinh_chat", "danh_gia_noi_dung"];
 
 function loadHiddenTaskColumns() {
   try {
     const raw = localStorage.getItem(TASK_COL_LS_KEY);
-    const arr = raw ? JSON.parse(raw) : [];
+    const arr = raw ? JSON.parse(raw) : TASK_DEFAULT_HIDDEN;
     return new Set(Array.isArray(arr) ? arr : []);
   } catch {
     // localStorage có thể bị chặn (chế độ ẩn danh, site data bị khoá) —
@@ -222,11 +224,11 @@ function renderTasks() {
       <td data-col="tag" ${colHidden("tag")}>${t.tag ? `<span ${tagBadgeAttrs(t.tag)}>${escapeHtml(t.tag)}</span>` : ""}</td>
       <td data-col="phan_loai" ${colHidden("phan_loai")}>${renderNatureBadges(t.tinh_chat)}</td>
       <td data-col="team" ${colHidden("team")}><span class="status-badge ${teamColorClass(t.team)}">${escapeHtml(t.team)}</span></td>
-      <td>${escapeHtml(t.nhiem_vu)}${renderReplacementInfoNote(t)}</td>
-      <td data-col="dod" ${colHidden("dod")}>${escapeHtmlBr(t.dod)}</td>
-      <td data-col="deadline" ${colHidden("deadline")}>${formatDateDisplay(t.deadline)}</td>
+      <td class="tk-cell-title"><div class="tk-task-name">${escapeHtml(t.nhiem_vu)}</div><div class="tk-task-sub"><span>${escapeHtml(t.trang_thai)}</span>${t.co_viec_xu_ly_gap ? `<span class="tk-urgent-chip">${svgIcon("i-flame")}Gấp</span>` : ""}</div>${renderReplacementInfoNote(t)}</td>
+      <td data-col="dod" ${colHidden("dod")}>${t.dod ? `<div class="tk-dod">${escapeHtml(t.dod)}</div>${`<button type="button" class="tk-dod-toggle"><span>Xem chi tiết DOD</span>${svgIcon("i-arrow-up-right")}</button>`}` : ""}</td>
+      <td data-col="deadline" ${colHidden("deadline")}><div class="tk-deadline ${isTaskOverdue(t) ? "is-overdue" : isTaskUpcomingDeadline(t) ? "is-soon" : ""}">${formatDateDisplay(t.deadline)}</div>${isTaskOverdue(t) ? `<span class="tk-chip tk-chip-overdue">Quá hạn</span>` : isTaskUpcomingDeadline(t) ? `<span class="tk-chip tk-chip-soon">Sắp đến hạn</span>` : ""}</td>
       <td data-col="hoan_thanh" ${colHidden("hoan_thanh")}>
-        <span class="progress-bar"><span style="width:${Math.min(100, Math.max(0, t.phan_tram_hoan_thanh))}%"></span></span>${t.phan_tram_hoan_thanh}%
+        <span class="tk-pct ${t.phan_tram_hoan_thanh >= 100 ? "is-done" : t.phan_tram_hoan_thanh > 0 ? "is-doing" : ""}">${t.phan_tram_hoan_thanh}%</span><span class="progress-bar"><span class="${t.phan_tram_hoan_thanh >= 100 ? "tk-fill-done" : t.phan_tram_hoan_thanh >= 50 ? "tk-fill-blue" : isTaskOverdue(t) ? "tk-fill-amber" : "tk-fill-slate"}" style="width:${Math.min(100, Math.max(0, t.phan_tram_hoan_thanh))}%"></span></span>
       </td>
       <td data-col="trang_thai" ${colHidden("trang_thai")}><span class="status-badge ${statusClass}">${escapeHtml(t.trang_thai)}</span></td>
       <td data-col="dau_moi_phoi_hop" ${colHidden("dau_moi_phoi_hop")}>${escapeHtml(t.dau_moi_phoi_hop)}</td>
@@ -246,7 +248,7 @@ function renderTasks() {
             ? `<span class="cell-prev-badge" title="${escapeHtml(`Đánh giá gần nhất (tháng trước): ${t.prev_cpo_danh_gia}%${t.prev_cpo_graded_at ? " — " + fmtGradedAt(t.prev_cpo_graded_at) : ""}${t.prev_cpo_graded_by ? " · " + t.prev_cpo_graded_by : ""}`)}">${svgIcon("i-undo")}${t.prev_cpo_danh_gia}%</span>`
             : ""
         }
-        ${t.cpo_danh_gia !== null ? t.cpo_danh_gia + "%" : ""}
+        ${t.cpo_danh_gia !== null ? `<span class="tk-score is-high">${t.cpo_danh_gia}%</span>` : `<span class="tk-score is-none">Chưa chấm</span>`}
         ${renderGradingHistory(t, "percent")}
       </td>
       <td data-col="danh_gia_noi_dung" ${colHidden("danh_gia_noi_dung")}>

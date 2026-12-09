@@ -865,8 +865,8 @@ function renderTeamList() {
 
 // Dropdown "Team" trong bộ lọc Danh sách task (trang Backlog).
 function renderFilterTeamOptions() {
-  const options = [`<option value="">Tất cả</option>`]
-    .concat(state.teams.map((t) => `<option value="${t.name}">${t.name}</option>`))
+  const options = [`<option value="">Team: Tất cả</option>`]
+    .concat(state.teams.map((t) => `<option value="${escapeHtml(t.name)}">${escapeHtml(t.name)}</option>`))
     .join("");
   el.filterTeam.innerHTML = options;
   if (!state.teams.some((t) => t.name === state.taskFilters.team)) {
@@ -879,8 +879,8 @@ function renderFilterTeamOptions() {
 // theo danh mục Phân loại ở Cấu hình, cộng thêm "Nhiệm vụ tồn" (giá trị hệ
 // thống tự gắn, không nằm trong danh mục) để vẫn lọc được.
 function renderFilterNatureOptions() {
-  const options = [`<option value="">Tất cả</option>`]
-    .concat(state.categoryOptions.map((p) => `<option value="${p.ten_phan_loai}">${p.ten_phan_loai}</option>`))
+  const options = [`<option value="">Phân loại: Tất cả</option>`]
+    .concat(state.categoryOptions.map((p) => `<option value="${escapeHtml(p.ten_phan_loai)}">${escapeHtml(p.ten_phan_loai)}</option>`))
     .concat([`<option value="Nhiệm vụ tồn">Nhiệm vụ tồn</option>`])
     .join("");
   el.filterNature.innerHTML = options;
@@ -890,8 +890,8 @@ function renderFilterNatureOptions() {
 // Dropdown "Tag" trong bộ lọc Danh sách task (trang Backlog) — lấy theo danh
 // mục Tag ở Cấu hình.
 function renderFilterTagOptions() {
-  const options = [`<option value="">Tất cả</option>`]
-    .concat(state.tags.map((t) => `<option value="${t.ten_tag}">${t.ten_tag}</option>`))
+  const options = [`<option value="">Tag: Tất cả</option>`]
+    .concat(state.tags.map((t) => `<option value="${escapeHtml(t.ten_tag)}">${escapeHtml(t.ten_tag)}</option>`))
     .join("");
   el.filterTag.innerHTML = options;
   el.filterTag.value = state.taskFilters.tag;

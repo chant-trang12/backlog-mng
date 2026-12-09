@@ -379,33 +379,23 @@
             <div class="tk-filters">
               <div class="tk-search">
                 <svg class="icon" aria-hidden="true"><use href="icons.svg#i-search"/></svg>
-                <input type="text" id="task-search" placeholder="Nhập từ khoá để tìm trong dữ liệu..." aria-label="Tìm kiếm" />
+                <input type="text" id="task-search" placeholder="Tìm tên nhiệm vụ, nội dung DoD, tag, team..." aria-label="Tìm kiếm" />
               </div>
-              <label class="tk-filter"><span>Phân loại</span>
-                <select id="filter-tinh-chat"><option value="">Tất cả</option></select>
-              </label>
-              <label class="tk-filter"><span>Tính chất</span>
-                <select id="filter-khong-tinh-diem">
-                  <option value="">Tất cả</option>
+              <label class="tk-filter"><select id="filter-tinh-chat" aria-label="Phân loại"><option value="">Phân loại: Tất cả</option></select></label>
+              <label class="tk-filter"><select id="filter-khong-tinh-diem" aria-label="Tính chất">
+                  <option value="">Tính chất: Tất cả</option>
                   <option value="Không tính điểm">Không tính điểm</option>
                   <option value="Đã chuyển">Đã chuyển</option>
-                </select>
-              </label>
-              <label class="tk-filter" id="filter-team-wrap"><span>Team</span>
-                <select id="filter-team"><option value="">Tất cả</option></select>
-              </label>
-              <label class="tk-filter"><span>Trạng thái</span>
-                <select id="filter-trang-thai">
-                  <option value="">Tất cả</option>
+                </select></label>
+              <label class="tk-filter" id="filter-team-wrap"><select id="filter-team" aria-label="Team"><option value="">Team: Tất cả</option></select></label>
+              <label class="tk-filter"><select id="filter-trang-thai" aria-label="Trạng thái">
+                  <option value="">Trạng thái: Tất cả</option>
                   <option>Chưa thực hiện</option>
                   <option>Đang thực hiện</option>
                   <option>Hoàn thành</option>
                   <option>Hủy</option>
-                </select>
-              </label>
-              <label class="tk-filter"><span>Tag</span>
-                <select id="filter-tag"><option value="">Tất cả</option></select>
-              </label>
+                </select></label>
+              <label class="tk-filter"><select id="filter-tag" aria-label="Tag"><option value="">Tag: Tất cả</option></select></label>
               <button type="button" id="task-reset-filters" class="tk-ghost-btn" title="Đặt lại tất cả bộ lọc"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-undo"/></svg>Đặt lại</button>
             </div>
             <p class="muted" id="team-filter-empty" hidden style="margin:0 0 8px">
@@ -466,14 +456,14 @@
                     <th style="min-width:90px" data-col="phan_loai">Phân loại</th>
                     <th style="min-width:90px" id="task-table-team-th" data-col="team">Team</th>
                     <th style="min-width:280px">Nhiệm vụ</th>
-                    <th style="min-width:560px" data-col="dod">DoD</th>
+                    <th style="min-width:300px" data-col="dod">DoD (Tiêu chí hoàn thành)</th>
                     <th style="min-width:110px" data-col="deadline">Deadline</th>
                     <th style="min-width:110px" data-col="hoan_thanh">% Hoàn thành</th>
                     <th style="min-width:110px" data-col="trang_thai">Trạng thái</th>
                     <th style="min-width:160px" data-col="dau_moi_phoi_hop">Đầu mối phối hợp</th>
                     <th style="min-width:320px" data-col="tien_do">Tiến độ</th>
                     <th style="min-width:110px" data-col="tinh_chat">Tính chất</th>
-                    <th style="min-width:100px" data-col="danh_gia_phan_tram">% Đánh giá</th>
+                    <th style="min-width:100px" data-col="danh_gia_phan_tram">Điểm</th>
                     <th style="min-width:280px" data-col="danh_gia_noi_dung">Nội dung đánh giá</th>
                     <th style="min-width:170px"></th>
                   </tr>

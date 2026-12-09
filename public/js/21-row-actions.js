@@ -64,7 +64,9 @@
       const def = iconFor(text);
       return { btn, text, def, compact: !!def || text.length <= 2 };
     });
-    let inline = items.filter((i) => i.compact && !isDanger(i));
+    // Bảng Nhiệm vụ (thiết kế): nút Xóa hiện ngay cạnh nút Sửa, không vào menu.
+    const keepDanger = !!cell.closest("#task-table");
+    let inline = items.filter((i) => i.compact && (keepDanger || !isDanger(i)));
     let menuItems = items.filter((i) => !inline.includes(i));
     // Menu chỉ có 1 mục thì không cần menu — để tất cả ở ngoài.
     if (menuItems.length <= 1 || items.every((i) => i.compact)) {
