@@ -1,10 +1,19 @@
 import ExcelJS from "exceljs";
+import JSZip from "jszip";
+import { addListValidation } from "./workbook.util.js";
+import { CBNV_LEGEND_PNG_BASE64, CBNV_LEGEND_PNG_SIZE } from "./cbnvLegendImage.js";
 import type { Period, Task } from "../types/backlog.js";
 import { EVAL_OVER_LIMIT } from "./overtimeSummary.service.js";
 import { getPeriod } from "./period.service.js";
 import { listTasks } from "./task.service.js";
 import { listRoadmapItems } from "./roadmap.service.js";
 import type { FeatureRequestWithDept } from "../types/featureRequest.js";
+import {
+  TUAN_THU_DIA_DIEM_OPTIONS,
+  TUAN_THU_NOI_QUY_OPTIONS,
+  XEP_LOAI_KET_QUA_OPTIONS,
+  XEP_LOAI_OPTIONS,
+} from "./summaryPlanCbnv-import.service.js";
 
 // 1.5 Xuất Excel theo mẫu "Backlog theo team" (xem ảnh mẫu đính kèm yêu cầu):
 // hàng tiêu đề nền đỏ mận (maroon) chữ trắng, cột Trạng thái/% Hoàn thành tô
@@ -367,98 +376,489 @@ export async function exportFeatureRequestsToExcel(
   return workbook.xlsx.writeBuffer();
 }
 
-// ---- Xuất Excel "KQ xếp loại CBNV" (Kế hoạch tổng hợp) ----
-// Giữ ĐÚNG bố cục nhóm cột của mẫu HR user gửi: 1 header gộp "Kết quả hoàn
-// thành nhiệm vụ/công việc tháng X/YYYY" trùm lên 6 cột con, kiểu màu dùng
-// lại HEADER_FILL/TITLE_FILL/THIN_BORDER đã có sẵn ở trên (nhất quán màu
-// đỏ mận toàn app, không bịa bảng màu riêng).
+// ---- Xuất Excel "KQ xếp loại CBNV" (Kế hoạch tổng hợp — mẫu Phụ lục 04A) ----
 const CBNV_HEADERS_LEFT = ["TT", "Mã nhân viên", "Họ và Tên", "Chức danh", "Đơn vị", "Phòng ban", "Tổ nhóm"];
 const CBNV_HEADERS_MID = [
   "Điểm đánh giá",
   "Xếp loại kết quả thực hiện mục tiêu nhiệm vụ/công việc",
   "Tuân thủ địa điểm làm việc",
   "Tuân thủ Nội quy lao động",
-  "Xếp loại",
+  "Xếp loại Ki",
   "Xếp loại mức độ hoàn thành nhiệm vụ/công việc",
 ];
-// Hai cột phải ĐỨNG RIÊNG từng cột (merge dọc hàng 3-4 như các cột trái),
-// KHÔNG gộp thành nhóm nữa — trước đây "Ghi chú, đề xuất..." là ô nhóm
-// nằm TRÊN ô "Chú ý" trong CÙNG 1 cột nên 2 nội dung bị chồng nhau trong
-// file xuất ra (user phản hồi kèm ảnh chụp: đúng ra là 2 cột cạnh nhau).
 const CBNV_HEADERS_RIGHT = ["Ghi chú, đề xuất của người quản lý trực tiếp với CBNV", "Chú ý"];
 const CBNV_TOTAL_COLUMNS = CBNV_HEADERS_LEFT.length + CBNV_HEADERS_MID.length + CBNV_HEADERS_RIGHT.length;
-// Màu tiêu đề khớp bảng web (#cbnv-table trong style.css).
 const CBNV_TEAL = "FF179188";
 const CBNV_GREEN_LIGHT = "FF2EC48F";
 const CBNV_GREEN_DARK = "FF21A844";
-const CBNV_COLUMN_WIDTHS = [6, 14, 22, 20, 16, 22, 16, 14, 26, 18, 18, 10, 22, 30, 24];
+const CBNV_YELLOW = "FFFFFF00";
+const CBNV_CYAN_LIGHT = "FFE0F7FA";
+const CBNV_KI_CELL_FILL = "FFE8F8FB";
+const CBNV_WARN_FILL = "FFFADBD8";
+const CBNV_WARN_FONT = "FF9C0006";
+const CBNV_GRAY_FILL = "FFF2F2F2";
+const CBNV_COLUMN_WIDTHS = [6, 14, 24, 24, 20, 18, 14, 14, 26, 18, 28, 10, 22, 34, 24];
+const CBNV_THIN_BORDER: Partial<ExcelJS.Borders> = {
+  top: { style: "thin", color: { argb: "FF000000" } },
+  left: { style: "thin", color: { argb: "FF000000" } },
+  bottom: { style: "thin", color: { argb: "FF000000" } },
+  right: { style: "thin", color: { argb: "FF000000" } },
+};
+
+const CBNV_SUMMARY_ROWS = [
+  { ki: "A+", proposed: 0.1, note: "Tỷ lệ Ki A+ ≤ 10%" },
+  { ki: "A", proposed: 0.1, note: "Luỹ kế Ki A+ và A ≤ 20%" },
+  { ki: "B", proposed: 0.6, note: "Luỹ kế Ki A+ và A và B ≤ 80%" },
+  { ki: "C", proposed: 0.1, note: "Luỹ kế Ki C và D ≥ 15%" },
+  { ki: "D", proposed: 0.05, note: "Tỷ lệ Ki D ≥ 5%" },
+] as const;
+
+
+function parseCbnvPeriod(periodLabel: string) {
+  const m = periodLabel.trim().match(/^(Tháng\s*\d+)\s*[/\-]\s*(\d{4})$/i);
+  if (m) {
+    const monthText = m[1].replace(/\s+/g, " ");
+    const yearText = m[2];
+    return {
+      monthText,
+      yearText,
+      periodUpper: `${monthText.toUpperCase()} NĂM ${yearText}`,
+      periodLower: `${monthText.toLowerCase()}/${yearText}`,
+    };
+  }
+  return {
+    monthText: periodLabel,
+    yearText: "",
+    periodUpper: periodLabel.toUpperCase(),
+    periodLower: periodLabel.toLowerCase(),
+  };
+}
+
+function xmlEsc(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function buildKiRatioChartXml(sheetName: string, actualRates: number[], proposedRates: number[]): string {
+  const cats = ["A+", "A", "B", "C", "D"];
+  const sheetRef = `'${xmlEsc(sheetName)}'`;
+  const catPts = cats.map((c, i) => `<c:pt idx="${i}"><c:v>${xmlEsc(c)}</c:v></c:pt>`).join("");
+  const numPts = (vals: number[]) =>
+    vals.map((v, i) => `<c:pt idx="${i}"><c:v>${v}</c:v></c:pt>`).join("");
+  const catBlock = `<c:cat><c:strRef><c:f>${sheetRef}!$B$9:$B$13</c:f><c:strCache><c:ptCount val="5"/>${catPts}</c:strCache></c:strRef></c:cat>`;
+
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <c:roundedCorners val="0"/>
+  <c:chart>
+    <c:title>
+      <c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1100" b="1"/></a:pPr><a:r><a:rPr lang="vi-VN" sz="1100" b="1"/><a:t>Tỷ lệ xếp loại Ki</a:t></a:r></a:p></c:rich></c:tx>
+      <c:overlay val="0"/>
+    </c:title>
+    <c:autoTitleDeleted val="0"/>
+    <c:plotArea>
+      <c:layout/>
+      <c:lineChart>
+        <c:grouping val="standard"/>
+        <c:varyColors val="0"/>
+        <c:ser>
+          <c:idx val="0"/><c:order val="0"/>
+          <c:tx><c:strRef><c:f>${sheetRef}!$C$8</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>Tỷ lệ xếp loại Ki</c:v></c:pt></c:strCache></c:strRef></c:tx>
+          <c:spPr><a:ln w="22225"><a:solidFill><a:srgbClr val="C00000"/></a:solidFill></a:ln></c:spPr>
+          <c:marker><c:symbol val="circle"/><c:size val="5"/><c:spPr><a:solidFill><a:srgbClr val="C00000"/></a:solidFill></c:spPr></c:marker>
+          <c:dLbls><c:numFmt formatCode="0%" sourceLinked="1"/><c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>
+          ${catBlock}
+          <c:val><c:numRef><c:f>${sheetRef}!$C$9:$C$13</c:f><c:numCache><c:formatCode>0%</c:formatCode><c:ptCount val="5"/>${numPts(actualRates)}</c:numCache></c:numRef></c:val>
+          <c:smooth val="1"/>
+        </c:ser>
+        <c:ser>
+          <c:idx val="1"/><c:order val="1"/>
+          <c:tx><c:strRef><c:f>${sheetRef}!$E$8</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>Tỷ lệ đề xuất theo quy định</c:v></c:pt></c:strCache></c:strRef></c:tx>
+          <c:spPr><a:ln w="22225"><a:solidFill><a:srgbClr val="00B0F0"/></a:solidFill></a:ln></c:spPr>
+          <c:marker><c:symbol val="circle"/><c:size val="5"/><c:spPr><a:solidFill><a:srgbClr val="00B0F0"/></a:solidFill></c:spPr></c:marker>
+          ${catBlock}
+          <c:val><c:numRef><c:f>${sheetRef}!$E$9:$E$13</c:f><c:numCache><c:formatCode>0%</c:formatCode><c:ptCount val="5"/>${numPts(proposedRates)}</c:numCache></c:numRef></c:val>
+          <c:smooth val="1"/>
+        </c:ser>
+        <c:axId val="1001"/><c:axId val="1002"/>
+      </c:lineChart>
+      <c:catAx>
+        <c:axId val="1001"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/>
+        <c:tickLblPos val="nextTo"/><c:crossAx val="1002"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/>
+      </c:catAx>
+      <c:valAx>
+        <c:axId val="1002"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/>
+        <c:majorGridlines/><c:numFmt formatCode="0%" sourceLinked="0"/><c:tickLblPos val="nextTo"/><c:crossAx val="1001"/><c:crosses val="autoZero"/>
+      </c:valAx>
+    </c:plotArea>
+    <c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend>
+    <c:plotVisOnly val="1"/>
+  </c:chart>
+  <c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln w="9525"><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:ln></c:spPr>
+</c:chartSpace>`;
+}
+
+async function attachKiRatioChart(
+  buffer: ExcelJS.Buffer,
+  sheetName: string,
+  actualRates: number[],
+  proposedRates: number[],
+): Promise<Buffer> {
+  const zip = await JSZip.loadAsync(Buffer.from(buffer as ArrayBuffer));
+  const sheetPath = "xl/worksheets/sheet1.xml";
+  const sheetXml = await zip.file(sheetPath)?.async("string");
+  if (!sheetXml) return Buffer.from(buffer as ArrayBuffer);
+
+  const NS_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const CHART_RID = "rIdKiChart";
+  const chartAnchor = `<xdr:twoCellAnchor>
+    <xdr:from><xdr:col>7</xdr:col><xdr:colOff>127000</xdr:colOff><xdr:row>7</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>
+    <xdr:to><xdr:col>13</xdr:col><xdr:colOff>1905000</xdr:colOff><xdr:row>15</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
+    <xdr:graphicFrame macro="">
+      <xdr:nvGraphicFramePr><xdr:cNvPr id="1001" name="Chart Ki"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>
+      <xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>
+      <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="${NS_REL}" r:id="${CHART_RID}"/></a:graphicData></a:graphic>
+    </xdr:graphicFrame>
+    <xdr:clientData/>
+  </xdr:twoCellAnchor>`;
+  const chartRel = `<Relationship Id="${CHART_RID}" Type="${NS_REL}/chart" Target="../charts/chart1.xml"/>`;
+  const opts = { createFolders: false };
+
+  // Trang tính đã có drawing (VD ảnh bảng quy đổi do exceljs chèn) -> gắn biểu đồ vào CHÍNH drawing đó;
+  // chưa có -> tạo drawing mới. Một trang tính chỉ được có một <drawing>.
+  const relsPath = "xl/worksheets/_rels/sheet1.xml.rels";
+  const sheetRels = await zip.file(relsPath)?.async("string");
+  const existing = sheetRels?.match(/<Relationship\b[^>]*Type="[^"]*\/drawing"[^>]*>/)?.[0];
+  const existingTarget = existing?.match(/Target="([^"]+)"/)?.[1];
+  let drawingPath: string;
+  if (existingTarget) {
+    drawingPath = existingTarget.startsWith("/") ? existingTarget.slice(1) : `xl/${existingTarget.replace(/^\.\.\//, "")}`;
+    // exceljs ghi editAs lên oneCellAnchor (sai chuẩn) -> bỏ đi.
+    const dXml = ((await zip.file(drawingPath)?.async("string")) ?? "").replace(/<xdr:oneCellAnchor editAs="[^"]*">/g, "<xdr:oneCellAnchor>");
+    zip.file(drawingPath, dXml.replace(/<\/xdr:wsDr>\s*$/, `${chartAnchor}</xdr:wsDr>`), opts);
+  } else {
+    drawingPath = "xl/drawings/drawing1.xml";
+    zip.file(
+      drawingPath,
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">${chartAnchor}</xdr:wsDr>`,
+      opts,
+    );
+    const rid = "rIdKiDrawing";
+    const rel = `<Relationship Id="${rid}" Type="${NS_REL}/drawing" Target="../drawings/drawing1.xml"/>`;
+    zip.file(
+      relsPath,
+      sheetRels
+        ? sheetRels.replace("</Relationships>", `${rel}</Relationships>`)
+        : `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rel}</Relationships>`,
+      opts,
+    );
+    const drawingTag = `<drawing r:id="${rid}"/>`;
+    zip.file(sheetPath, sheetXml.includes("<extLst") ? sheetXml.replace("<extLst", `${drawingTag}<extLst`) : sheetXml.replace("</worksheet>", `${drawingTag}</worksheet>`), opts);
+  }
+
+  // Quan hệ drawing -> chart.
+  const dRelsPath = drawingPath.replace(/([^/]+)$/, "_rels/$1.rels");
+  const dRels = await zip.file(dRelsPath)?.async("string");
+  zip.file(
+    dRelsPath,
+    dRels
+      ? dRels.replace("</Relationships>", `${chartRel}</Relationships>`)
+      : `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${chartRel}</Relationships>`,
+    opts,
+  );
+  zip.file("xl/charts/chart1.xml", buildKiRatioChartXml(sheetName, actualRates, proposedRates), opts);
+
+  const ctPath = "[Content_Types].xml";
+  const ctXml = await zip.file(ctPath)?.async("string");
+  if (ctXml) {
+    let add = "";
+    if (!ctXml.includes(`PartName="/${drawingPath}"`)) add += `<Override PartName="/${drawingPath}" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`;
+    add += `<Override PartName="/xl/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`;
+    zip.file(ctPath, ctXml.replace("</Types>", `${add}</Types>`), opts);
+  }
+
+  return zipWithoutFolderEntries(zip);
+}
+
+// Đóng gói lại KHÔNG kèm các mục thư mục ("xl/", "xl/charts/"…): JSZip tự thêm chúng khi ghi tệp vào đường dẫn lồng,
+// và Excel (nhất là bản Mac) coi gói có mục thư mục là file hỏng -> "We found a problem with some content…".
+async function zipWithoutFolderEntries(zip: JSZip): Promise<Buffer> {
+  const out = new JSZip();
+  for (const [name, entry] of Object.entries(zip.files)) {
+    if (entry.dir) continue;
+    out.file(name, await entry.async("nodebuffer"), { createFolders: false, date: entry.date });
+  }
+  return out.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+}
 
 export async function exportCbnvXepLoaiToExcel(
   rows: import("../types/summaryPlan.js").CbnvXepLoaiRecordWithDept[],
   periodLabel: string,
-): Promise<ExcelJS.Buffer> {
+  departmentName = "",
+): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "backlog-manager";
   workbook.created = new Date();
 
-  const sheet = workbook.addWorksheet("KQ xếp loại CBNV");
+  const sheetName = "KQ xếp loại CBNV";
+  const sheet = workbook.addWorksheet(sheetName);
   sheet.columns = CBNV_COLUMN_WIDTHS.map((width) => ({ width }));
 
-  sheet.mergeCells(1, 1, 1, CBNV_TOTAL_COLUMNS);
-  const titleCell = sheet.getCell(1, 1);
-  titleCell.value = `KQ xếp loại CBNV — ${periodLabel}`;
-  titleCell.font = { bold: true, size: 14 };
-  titleCell.alignment = { horizontal: "center", vertical: "middle" };
-  fillCell(titleCell, TITLE_FILL);
-  sheet.getRow(1).height = 24;
+  const { monthText, yearText, periodUpper, periodLower } = parseCbnvPeriod(periodLabel);
+  const distinctDepts = [...new Set(rows.map((r) => (r.department_name ?? "").trim()).filter(Boolean))];
+  const resolvedDept = departmentName.trim() || (distinctDepts.length === 1 ? distinctDepts[0] : "");
+  const deptUpper = resolvedDept ? resolvedDept.toUpperCase() : "TẤT CẢ PHÒNG BAN";
+  const font = (opts: Partial<ExcelJS.Font> = {}): Partial<ExcelJS.Font> => ({ name: "Times New Roman", size: 10, ...opts });
 
-  // Hàng 3: nhóm cột gộp (merge ngang) — hàng 4: tên từng cột con.
-  const groupRow = 3;
-  const headerRow = 4;
+  // Phần quốc hiệu / tiêu ngữ & tiêu đề báo cáo (hàng 1-6)
+  sheet.mergeCells(1, 2, 1, 5);
+  const compCell = sheet.getCell(1, 2);
+  compCell.value = "CÔNG TY CỔ PHẦN VIETTEL - CHT";
+  compCell.font = font({ size: 10 });
+  compCell.alignment = { horizontal: "center", vertical: "middle" };
+
+  sheet.mergeCells(2, 2, 2, 5);
+  const deptCell = sheet.getCell(2, 2);
+  deptCell.value = deptUpper;
+  deptCell.font = font({ bold: true, size: 10 });
+  deptCell.alignment = { horizontal: "center", vertical: "middle" };
+
+  sheet.mergeCells(1, 14, 1, 15);
+  const repCell = sheet.getCell(1, 14);
+  repCell.value = "CỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAM";
+  repCell.font = font({ bold: true, size: 10 });
+  repCell.alignment = { horizontal: "center", vertical: "middle" };
+
+  sheet.mergeCells(2, 14, 2, 15);
+  const mottoCell = sheet.getCell(2, 14);
+  mottoCell.value = "Độc lập - Tự do - Hạnh phúc";
+  mottoCell.font = font({ bold: true, underline: true, size: 10 });
+  mottoCell.alignment = { horizontal: "center", vertical: "middle" };
+
+  sheet.mergeCells(3, 14, 3, 15);
+  const dateCell = sheet.getCell(3, 14);
+  dateCell.value = "Hà Nội, ngày     tháng     năm 20...";
+  dateCell.font = font({ italic: true, size: 10 });
+  dateCell.alignment = { horizontal: "center", vertical: "middle" };
+
+  sheet.mergeCells(4, 1, 4, CBNV_TOTAL_COLUMNS);
+  const appdxCell = sheet.getCell(4, 1);
+  appdxCell.value = "Phụ lục 04A (Chức danh theo KPI):";
+  appdxCell.font = font({ bold: true, size: 11 });
+  appdxCell.alignment = { horizontal: "center", vertical: "middle" };
+
+  sheet.mergeCells(5, 1, 5, CBNV_TOTAL_COLUMNS);
+  const titleCell = sheet.getCell(5, 1);
+  titleCell.value = `Tổng hợp kết quả đánh giá mức độ hoàn thành nhiệm vụ/công việc của CBNV tại đơn vị (${periodUpper})`;
+  titleCell.font = font({ bold: true, size: 11 });
+  titleCell.alignment = { horizontal: "center", vertical: "middle" };
+
+  const kyLabel = sheet.getCell(6, 2);
+  kyLabel.value = "Kỳ đánh giá:";
+  kyLabel.font = font({ bold: true });
+  kyLabel.alignment = { horizontal: "right", vertical: "middle" };
+
+  const kyVal = sheet.getCell(6, 3);
+  kyVal.value = monthText;
+  kyVal.font = font();
+  kyVal.alignment = { horizontal: "center", vertical: "middle" };
+  fillCell(kyVal, CBNV_CYAN_LIGHT);
+
+  const namLabel = sheet.getCell(6, 5);
+  namLabel.value = "Năm:";
+  namLabel.font = font({ bold: true });
+  namLabel.alignment = { horizontal: "right", vertical: "middle" };
+
+  const namVal = sheet.getCell(6, 6);
+  namVal.value = yearText ? Number(yearText) || yearText : "";
+  namVal.font = font();
+  namVal.alignment = { horizontal: "center", vertical: "middle" };
+  fillCell(namVal, CBNV_CYAN_LIGHT);
+
+  // Phần I. Tổng hợp kết quả đánh giá, xếp loại (hàng 7-15)
+  const sec1 = sheet.getCell(7, 1);
+  sec1.value = "I. Tổng hợp kết quả đánh giá, xếp loại";
+  sec1.font = font({ bold: true, size: 11 });
+
+  const sumHeaders = ["Xếp loại Ki", "Tỷ lệ xếp loại Ki", "Số người", "Tỷ lệ đề xuất theo quy định", "Số người theo tỷ lệ đề xuất", "Ghi chú"];
+  sumHeaders.forEach((h, i) => {
+    const cell = sheet.getCell(8, i + 2);
+    cell.value = h;
+    cell.font = font({ bold: true, color: { argb: HEADER_FONT } });
+    cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+    fillCell(cell, CBNV_TEAL);
+    cell.border = CBNV_THIN_BORDER;
+  });
+  sheet.getRow(8).height = 28;
+
+  const effectiveKiOf = (r: import("../types/summaryPlan.js").CbnvXepLoaiRecordWithDept) =>
+    r.nghi_thai_san || r.khong_ki ? "K" : (r.xep_loai ?? "").trim();
+
+  const counts: Record<string, number> = { "A+": 0, A: 0, B: 0, C: 0, D: 0, K: 0 };
+  rows.forEach((r) => {
+    const k = effectiveKiOf(r);
+    if (k in counts) counts[k] += 1;
+  });
+  const evalTotal = counts["A+"] + counts.A + counts.B + counts.C + counts.D;
+  const allTotal = evalTotal + counts.K;
+
+  const dataStart = 19;
+  const dataEnd = Math.max(dataStart, dataStart + rows.length - 1);
+  const warnByKi: Record<string, boolean> =
+    evalTotal > 0
+      ? {
+          "A+": counts["A+"] / evalTotal > 0.1,
+          A: (counts["A+"] + counts.A) / evalTotal > 0.2,
+          B: counts.B / evalTotal > 0.6 || (counts["A+"] + counts.A + counts.B) / evalTotal > 0.8,
+          C: (counts.C + counts.D) / evalTotal < 0.15,
+          D: counts.D / evalTotal < 0.05,
+        }
+      : {};
+
+  const actualRates: number[] = [];
+  CBNV_SUMMARY_ROWS.forEach((def, idx) => {
+    const r = 9 + idx;
+    const rate = evalTotal > 0 ? counts[def.ki] / evalTotal : 0;
+    actualRates.push(rate);
+
+    const cKi = sheet.getCell(r, 2);
+    cKi.value = def.ki;
+    cKi.font = font({ bold: true });
+    cKi.alignment = { horizontal: "center", vertical: "middle" };
+
+    const cPct = sheet.getCell(r, 3);
+    cPct.value = { formula: `IF(SUM($D$9:$D$13)>0,D${r}/SUM($D$9:$D$13),0)`, result: rate };
+    cPct.numFmt = "0%";
+    cPct.font = font(warnByKi[def.ki] ? { color: { argb: CBNV_WARN_FONT } } : {});
+    cPct.alignment = { horizontal: "center", vertical: "middle" };
+    if (warnByKi[def.ki]) fillCell(cPct, CBNV_WARN_FILL);
+
+    const cCnt = sheet.getCell(r, 4);
+    cCnt.value = { formula: `COUNTIF($L$${dataStart}:$L$${dataEnd},B${r})`, result: counts[def.ki] };
+    cCnt.font = font();
+    cCnt.alignment = { horizontal: "center", vertical: "middle" };
+
+    const cProp = sheet.getCell(r, 5);
+    cProp.value = def.proposed;
+    cProp.numFmt = "0%";
+    cProp.font = font();
+    cProp.alignment = { horizontal: "center", vertical: "middle" };
+
+    const cPropCnt = sheet.getCell(r, 6);
+    cPropCnt.value = { formula: `SUM($D$9:$D$13)*E${r}`, result: Math.round(evalTotal * def.proposed * 100) / 100 };
+    cPropCnt.numFmt = "0.##";
+    cPropCnt.font = font();
+    cPropCnt.alignment = { horizontal: "center", vertical: "middle" };
+
+    const cNote = sheet.getCell(r, 7);
+    cNote.value = def.note;
+    cNote.font = font({ size: 9 });
+    cNote.alignment = { horizontal: "left", vertical: "middle", wrapText: true };
+
+    for (let col = 2; col <= 7; col++) sheet.getCell(r, col).border = CBNV_THIN_BORDER;
+    sheet.getRow(r).height = 24;
+  });
+
+  // Hàng 14: K
+  const kValues: ExcelJS.CellValue[] = [
+    "K",
+    "N/A",
+    { formula: `COUNTIF($L$${dataStart}:$L$${dataEnd},B14)`, result: counts.K },
+    "N/A",
+    "N/A",
+    "",
+  ];
+  kValues.forEach((v, idx) => {
+    const cell = sheet.getCell(14, idx + 2);
+    cell.value = v;
+    cell.font = font();
+    cell.alignment = { horizontal: "center", vertical: "middle" };
+    fillCell(cell, CBNV_GRAY_FILL);
+    cell.border = CBNV_THIN_BORDER;
+  });
+  sheet.getRow(14).height = 20;
+
+  // Hàng 15: Tổng
+  const sumRowValues: { val: ExcelJS.CellValue; numFmt?: string }[] = [
+    { val: "Tổng:" },
+    { val: { formula: "SUM(C9:C13)", result: evalTotal > 0 ? 1 : 0 }, numFmt: "0%" },
+    { val: { formula: "SUM(D9:D14)", result: allTotal } },
+    { val: { formula: "SUM(E9:E13)", result: 0.95 }, numFmt: "0%" },
+    { val: { formula: "SUM(F9:F13)", result: Math.round(evalTotal * 0.95 * 100) / 100 }, numFmt: "0.##" },
+    { val: "" },
+  ];
+  sumRowValues.forEach((item, idx) => {
+    const cell = sheet.getCell(15, idx + 2);
+    cell.value = item.val;
+    if (item.numFmt) cell.numFmt = item.numFmt;
+    cell.font = font({ bold: true });
+    cell.alignment = { horizontal: idx === 0 ? "left" : "center", vertical: "middle" };
+    fillCell(cell, CBNV_CYAN_LIGHT);
+    cell.border = CBNV_THIN_BORDER;
+  });
+  sheet.getRow(15).height = 22;
+
+  // Phần II. Danh sách chi tiết (hàng 16-18 tiêu đề, 19+ dữ liệu)
+  const sec2 = sheet.getCell(16, 1);
+  sec2.value = "II. Danh sách chi tiết";
+  sec2.font = font({ bold: true, size: 11 });
+
+  const groupRow = 17;
+  const headerRow = 18;
   let col = 1;
   CBNV_HEADERS_LEFT.forEach((label) => {
     sheet.mergeCells(groupRow, col, headerRow, col);
     const cell = sheet.getCell(groupRow, col);
     cell.value = label;
-    cell.font = { bold: true, color: { argb: HEADER_FONT } };
+    cell.font = font({ bold: true, color: { argb: HEADER_FONT } });
     cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
     fillCell(cell, CBNV_TEAL);
-    cell.border = THIN_BORDER;
+    cell.border = CBNV_THIN_BORDER;
+    sheet.getCell(headerRow, col).border = CBNV_THIN_BORDER;
     col++;
   });
   const midStart = col;
   sheet.mergeCells(groupRow, midStart, groupRow, midStart + CBNV_HEADERS_MID.length - 1);
   const midGroupCell = sheet.getCell(groupRow, midStart);
-  midGroupCell.value = `Kết quả hoàn thành nhiệm vụ/công việc ${periodLabel}`;
-  midGroupCell.font = { bold: true, color: { argb: HEADER_FONT } };
+  midGroupCell.value = `Kết quả hoàn thành nhiệm vụ/công việc ${periodLower}`;
+  midGroupCell.font = font({ bold: true, color: { argb: HEADER_FONT } });
   midGroupCell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
   fillCell(midGroupCell, CBNV_TEAL);
-  midGroupCell.border = THIN_BORDER;
+  for (let c = midStart; c < midStart + CBNV_HEADERS_MID.length; c++) {
+    sheet.getCell(groupRow, c).border = CBNV_THIN_BORDER;
+  }
   CBNV_HEADERS_MID.forEach((label, i) => {
     const cell = sheet.getCell(headerRow, col);
     cell.value = label;
-    cell.font = { bold: true, color: { argb: HEADER_FONT } };
+    cell.font = font({ bold: true, color: { argb: HEADER_FONT } });
     cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
     fillCell(cell, i < 4 ? CBNV_GREEN_LIGHT : CBNV_GREEN_DARK);
-    cell.border = THIN_BORDER;
+    cell.border = CBNV_THIN_BORDER;
     col++;
   });
   CBNV_HEADERS_RIGHT.forEach((label) => {
     sheet.mergeCells(groupRow, col, headerRow, col);
     const cell = sheet.getCell(groupRow, col);
     cell.value = label;
-    cell.font = { bold: true, color: { argb: HEADER_FONT } };
+    cell.font = font({ bold: true, color: { argb: HEADER_FONT } });
     cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
     fillCell(cell, CBNV_TEAL);
-    cell.border = THIN_BORDER;
+    cell.border = CBNV_THIN_BORDER;
+    sheet.getCell(headerRow, col).border = CBNV_THIN_BORDER;
     col++;
   });
-  sheet.getRow(groupRow).height = 22;
-  sheet.getRow(headerRow).height = 36;
+  sheet.getRow(groupRow).height = 20;
+  sheet.getRow(headerRow).height = 38;
 
-  let rowIndex = headerRow + 1;
+  let rowIndex = dataStart;
   rows.forEach((r, i) => {
-    const values = [
+    const effKi = effectiveKiOf(r);
+    const isYellowRow = effKi === "K";
+    const diemVal =
+      r.nghi_thai_san || r.khong_ki || r.diem_danh_gia == null
+        ? ""
+        : Number(r.diem_danh_gia);
+
+    const values: ExcelJS.CellValue[] = [
       i + 1,
       r.ma_nhan_vien ?? "",
       r.ho_va_ten,
@@ -466,29 +866,92 @@ export async function exportCbnvXepLoaiToExcel(
       r.don_vi ?? "",
       r.department_name ?? "",
       r.to_nhom ?? "",
-      // Tick "Nghỉ thai sản": 5 cột điểm/xếp loại ghi "Nghỉ thai sản"; tick "Không KI": cột Điểm ghi "Không KI", cột Xếp loại kết quả ghi "Đạt yêu cầu".
-      r.nghi_thai_san ? "Nghỉ thai sản" : r.khong_ki ? "Không KI" : r.diem_danh_gia ?? "",
-      r.nghi_thai_san ? "Nghỉ thai sản" : r.khong_ki ? "Đạt yêu cầu" : r.xep_loai_ket_qua ?? "",
-      r.nghi_thai_san ? "Nghỉ thai sản" : r.tuan_thu_dia_diem ?? "",
-      r.nghi_thai_san ? "Nghỉ thai sản" : r.tuan_thu_noi_quy ?? "",
-      r.xep_loai ?? "",
-      r.nghi_thai_san ? "Nghỉ thai sản" : r.xep_loai_muc_do ?? "",
-      r.ghi_chu_de_xuat ?? "",
+      Number.isFinite(diemVal) && diemVal !== "" ? diemVal : "",
+      r.nghi_thai_san || r.khong_ki ? "Không đánh giá" : r.xep_loai_ket_qua ?? "",
+      r.nghi_thai_san ? "Tuân thủ" : r.tuan_thu_dia_diem ?? "",
+      r.nghi_thai_san ? "Tuân thủ" : r.tuan_thu_noi_quy ?? "",
+      effKi,
+      r.nghi_thai_san ? "Hoàn thành" : r.xep_loai_muc_do ?? "",
+      r.ghi_chu_de_xuat ||
+        (r.nghi_thai_san
+          ? "Không đánh giá do nhân sự đang nghỉ thai sản"
+          : r.khong_ki
+            ? "Không đánh giá do nhân sự chưa hết thời gian thử việc"
+            : ""),
       r.chu_y ?? "",
     ];
+
     values.forEach((val, colIdx) => {
-      const cell = sheet.getCell(rowIndex, colIdx + 1);
+      const colNo = colIdx + 1;
+      const cell = sheet.getCell(rowIndex, colNo);
       cell.value = val;
-      cell.alignment = { wrapText: true, vertical: "top" };
-      cell.border = THIN_BORDER;
+      const isCenter = colNo === 1 || colNo === 2 || (colNo >= 8 && colNo <= 13);
+      cell.alignment = {
+        wrapText: true,
+        vertical: "middle",
+        horizontal: isCenter ? "center" : "left",
+      };
+      cell.font = font({
+        bold: colNo === 2 || colNo === 3 || colNo === 8 || colNo === 12,
+        color: colNo === 12 ? { argb: CBNV_WARN_FONT } : undefined,
+      });
+      if (colNo === 8) {
+        if (typeof val === "number") cell.numFmt = "0.00";
+        fillCell(cell, CBNV_YELLOW);
+      } else if (isYellowRow && colNo >= 2 && colNo <= 13) {
+        fillCell(cell, CBNV_YELLOW);
+      } else if (colNo === 12) {
+        fillCell(cell, CBNV_KI_CELL_FILL);
+      }
+      cell.border = CBNV_THIN_BORDER;
     });
     rowIndex += 1;
   });
 
+  // Giữ dạng danh sách dropdown (Excel Data Validation) cho 4 cột list trên các dòng chi tiết
+  const dropdowns: { column: number; options: string[] }[] = [
+    { column: 9, options: [...XEP_LOAI_KET_QUA_OPTIONS] },
+    { column: 10, options: [...TUAN_THU_DIA_DIEM_OPTIONS] },
+    { column: 11, options: [...TUAN_THU_NOI_QUY_OPTIONS] },
+    { column: 12, options: [...XEP_LOAI_OPTIONS] },
+  ];
+  const lookup = workbook.addWorksheet("Danh mục", { state: "hidden" });
+  const validEndRow = Math.max(dataStart + rows.length + 50, dataStart + 99);
+  dropdowns.forEach((d, idx) => {
+    if (d.options.length === 0) return;
+    const colLetter = String.fromCharCode(65 + idx);
+    d.options.forEach((opt, r) => {
+      lookup.getCell(`${colLetter}${r + 1}`).value = opt;
+    });
+    const ref = `'Danh mục'!$${colLetter}$1:$${colLetter}$${d.options.length}`;
+    addListValidation(sheet, d.column, dataStart, validEndRow, ref);
+  });
+
+  // Bảng quy đổi thang điểm cuối file (góc trái) — chèn dạng ẢNH như mẫu (chữ "Đquý/năm" có chỉ số dưới, không bị
+  // cắt chữ vì độ rộng cột) — và chữ ký (góc phải).
+  const footerStart = Math.max(dataStart, rowIndex) + 1;
+  const legendImg = workbook.addImage({ base64: CBNV_LEGEND_PNG_BASE64, extension: "png" });
+  sheet.addImage(legendImg, {
+    tl: { col: 0.1, row: footerStart - 1 + 0.2 },
+    ext: { width: CBNV_LEGEND_PNG_SIZE.width / 2, height: CBNV_LEGEND_PNG_SIZE.height / 2 },
+    // không đặt editAs: exceljs ghi editAs lên oneCellAnchor -> sai chuẩn, Excel báo file hỏng
+  });
+
+  const sigCell = sheet.getCell(footerStart, 14);
+  sigCell.value = "CHỈ HUY CƠ QUAN, ĐƠN VỊ";
+  sigCell.font = font({ bold: true });
+  sigCell.alignment = { horizontal: "center", vertical: "middle" };
+
   sheet.autoFilter = { from: { row: headerRow, column: 1 }, to: { row: headerRow, column: CBNV_TOTAL_COLUMNS } };
   sheet.views = [{ state: "frozen", ySplit: headerRow }];
 
-  return workbook.xlsx.writeBuffer();
+  const rawBuffer = await workbook.xlsx.writeBuffer();
+  return attachKiRatioChart(
+    rawBuffer,
+    sheetName,
+    actualRates,
+    CBNV_SUMMARY_ROWS.map((d) => d.proposed),
+  );
 }
 
 // ---- Xuất Excel tab "GNV" — bố cục như bảng mẫu: 2 hàng tiêu đề (nhóm cột
@@ -815,9 +1278,7 @@ export function buildOvertimeWorkbook(
 
   // Địa điểm tác động (cột 5): chọn từ danh sách, áp cho 500 dòng kế tiếp.
   const locList = `"${["TT DL Hòa Lạc", "TT DL Pháp Vân", "TT DL Hoàng Hoa Thám", "TT DL Bình Dương"].join(",")}"`;
-  for (let r = h + 1; r <= h + 500; r++) {
-    sheet.getCell(r, 5).dataValidation = { type: "list", allowBlank: true, showErrorMessage: false, formulae: [locList] };
-  }
+  addListValidation(sheet, 5, h + 1, h + 500, locList);
 
   sheet.views = [{ state: "frozen", ySplit: h }];
   return workbook.xlsx.writeBuffer();

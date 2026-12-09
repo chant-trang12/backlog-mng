@@ -14,10 +14,30 @@ export async function getCbnvXepLoaiRecord(id: number): Promise<CbnvXepLoaiRecor
   return row as CbnvXepLoaiRecord | undefined;
 }
 
+const compareNatural = (a: string | null | undefined, b: string | null | undefined): number =>
+  (a ?? "").trim().localeCompare((b ?? "").trim(), "vi", { numeric: true, sensitivity: "base" });
+
+// Sắp theo Mã nhân viên từ nhỏ đến lớn (dòng trống Mã NV xếp xuống cuối),
+// trùng/trống thì giữ thứ tự Tổ nhóm rồi Họ và Tên.
+export function compareCbnvByMaNhanVien(
+  a: { ma_nhan_vien: string | null; to_nhom: string | null; ho_va_ten: string },
+  b: { ma_nhan_vien: string | null; to_nhom: string | null; ho_va_ten: string },
+): number {
+  const maA = (a.ma_nhan_vien ?? "").trim();
+  const maB = (b.ma_nhan_vien ?? "").trim();
+  if (maA && !maB) return -1;
+  if (!maA && maB) return 1;
+  if (maA && maB) {
+    const byMa = maA.localeCompare(maB, "vi", { numeric: true, sensitivity: "base" });
+    if (byMa !== 0) return byMa;
+  }
+  return compareNatural(a.to_nhom, b.to_nhom) || compareNatural(a.ho_va_ten, b.ho_va_ten);
+}
+
 // Danh sách theo tháng (period_id) + phòng ban (department_id — null/
 // undefined = scope.all, không lọc gì; SCOPE_EMPTY đã bị chặn ở controller
-// trước khi gọi tới đây). Sắp theo Tổ nhóm rồi Họ và tên cho dễ nhìn theo
-// từng team liền kề nhau, khớp đúng bố cục bảng mẫu HR user gửi.
+// trước khi gọi tới đây). Sau khi điền Mã nhân viên từ bảng User, sắp
+// xếp theo Mã nhân viên từ nhỏ đến lớn.
 export async function listCbnvXepLoai(periodId: number, departmentId?: number | null): Promise<CbnvXepLoaiRecordWithDept[]> {
   const query = db("cbnv_xep_loai_records as r")
     .leftJoin("departments as d", "d.id", "r.department_id")
@@ -36,7 +56,8 @@ export async function listCbnvXepLoai(periodId: number, departmentId?: number | 
     const { member_chuc_vu, ...rest } = row;
     return { ...rest, chuc_danh: member_chuc_vu ?? rest.chuc_danh ?? null };
   });
-  return applyUserCodes(mapped);
+  const withCodes = await applyUserCodes(mapped);
+  return withCodes.sort(compareCbnvByMaNhanVien);
 }
 
 export async function createCbnvXepLoaiRecords(

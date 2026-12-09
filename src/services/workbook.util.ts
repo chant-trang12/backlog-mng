@@ -59,14 +59,7 @@ export async function buildTemplateWorkbook(
         lookup.getCell(`${colLetter}${r + 1}`).value = opt;
       });
       const ref = `'Danh mục'!$${colLetter}$1:$${colLetter}$${d.options.length}`;
-      for (let r = 2; r <= VALID_ROWS + 1; r++) {
-        sheet.getCell(r, d.column).dataValidation = {
-          type: "list",
-          allowBlank: true,
-          showErrorMessage: false,
-          formulae: [ref],
-        };
-      }
+      addListValidation(sheet, d.column, 2, VALID_ROWS + 1, ref);
     });
   }
 
@@ -141,15 +134,19 @@ export function cellToDateTimeText(cell: ExcelJS.Cell): string {
 // hoặc rỗng thì bỏ qua, dò tiếp xuống dưới. File mẫu/template thông thường
 // (header luôn ở dòng 1, không ô gộp) vẫn ra đúng dòng 1 ngay ở lượt dò đầu
 // tiên — không đổi hành vi cũ cho các file nhập bình thường.
-function findHeaderRowIndex(sheet: ExcelJS.Worksheet, toText: (cell: ExcelJS.Cell) => string): number {
-  const maxScan = Math.min(10, sheet.rowCount);
+function findHeaderRowIndex(
+  sheet: ExcelJS.Worksheet,
+  toText: (cell: ExcelJS.Cell) => string,
+  headerMatch?: (vals: string[]) => boolean,
+): number {
+  const maxScan = Math.min(headerMatch ? 40 : 10, sheet.rowCount);
   for (let r = 1; r <= maxScan; r++) {
     const vals: string[] = [];
     sheet.getRow(r).eachCell({ includeEmpty: false }, (cell) => {
       const text = toText(cell).trim();
       if (text) vals.push(text);
     });
-    if (new Set(vals).size >= 2) return r;
+    if (headerMatch ? headerMatch(vals) : new Set(vals).size >= 2) return r;
   }
   return 1; // không dò được dòng nào hợp lệ — giữ hành vi cũ (dòng 1)
 }
@@ -161,7 +158,7 @@ function findHeaderRowIndex(sheet: ExcelJS.Worksheet, toText: (cell: ExcelJS.Cel
 // (cho cột thời điểm sự cố).
 export async function parseFirstSheet(
   buffer: Buffer,
-  opts: { dateWithTime?: boolean } = {},
+  opts: { dateWithTime?: boolean; headerMatch?: (vals: string[]) => boolean } = {},
 ): Promise<{ headers: string[]; rows: Record<string, string>[] }> {
   const toText = (cell: ExcelJS.Cell) =>
     opts.dateWithTime ? cellToDateTimeText(cell) : cellToText(cell);
@@ -173,7 +170,7 @@ export async function parseFirstSheet(
   const sheet = workbook.worksheets[0];
   if (!sheet) return { headers: [], rows: [] };
 
-  const headerRowIndex = findHeaderRowIndex(sheet, toText);
+  const headerRowIndex = findHeaderRowIndex(sheet, toText, opts.headerMatch);
   const headerRow = sheet.getRow(headerRowIndex);
 
   // Bố cục tiêu đề 2 HÀNG có ô nhóm gộp ngang (file mẫu/xuất của "KQ xếp
@@ -273,4 +270,12 @@ export async function parseFirstSheet(
   }
 
   return { headers, rows };
+}
+
+// Gắn danh sách chọn (Data Validation dạng list) cho CẢ một đoạn cột bằng MỘT vùng (VD "I19:I118").
+// Không gán từng ô: exceljs gộp các ô theo thứ tự chuỗi địa chỉ ("I100" đứng trước "I19") nên sinh ra các vùng
+// chồng lên nhau -> Excel báo file hỏng ("We found a problem with some content…").
+export function addListValidation(sheet: ExcelJS.Worksheet, column: number, fromRow: number, toRow: number, formula: string): void {
+  const col = sheet.getColumn(column).letter;
+  (sheet as any).dataValidations.add(`${col}${fromRow}:${col}${toRow}`, { type: "list", allowBlank: true, showErrorMessage: false, formulae: [formula] });
 }

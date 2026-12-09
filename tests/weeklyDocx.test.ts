@@ -15,7 +15,9 @@ describe("BC tuần — xuất Word", () => {
     });
     expect(res.status).toBe(200);
     expect(res.headers["content-type"]).toMatch(/wordprocessingml/);
-    const xml = await (await JSZip.loadAsync(res.body)).file("word/document.xml")!.async("string");
+    const docZip = await JSZip.loadAsync(res.body);
+    expect(Object.values(docZip.files).filter((f) => f.dir)).toHaveLength(0); // không có mục thư mục (Word từ chối)
+    const xml = await docZip.file("word/document.xml")!.async("string");
     expect(xml).toContain("BÁO CÁO GIAO BAN TUẦN BC TUẦN WORD");
     expect(xml).toContain("Tuần 47");
     for (const h of ["A. NHIỆM VỤ", "B. NHIỆM VỤ ĐƯỢC GIAO VOFFICE", "C. VĂN BẢN VOFFICE"]) expect(xml).toContain(h);

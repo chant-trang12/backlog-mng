@@ -1512,6 +1512,21 @@ th {
   text-align: center;
   vertical-align: middle;
 }
+#cbnv-table .cbnv-inline-select {
+  min-width: 0;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+#cbnv-table .cbnv-inline-select[data-field="xep_loai"] {
+  text-align: center;
+}
+#cbnv-table .cbnv-inline-select:disabled {
+  cursor: not-allowed;
+  opacity: 0.75;
+}
 
 /* Thanh cuộn ngang phía trên bảng Nhiệm vụ (Backlog) — bảng nhiều cột,
    thanh cuộn mặc định của trình duyệt chỉ nằm ở CUỐI bảng nên phải cuộn dọc
