@@ -436,9 +436,20 @@ const CATEGORY_PALETTE = [
 // "Nhiệm vụ tồn" là giá trị hệ thống tự gắn khi chuyển task sang tháng sau
 // (task.service.ts::addTinhChatTon) — không nằm trong danh mục Phân loại có
 // thể sửa/xóa ở Cấu hình, luôn giữ màu cố định riêng (.tinh-chat-ton).
+// Slot màu ổn định theo TÊN (hash) — dùng cho giá trị KHÔNG có trong danh
+// mục (Phân loại tự do cũ, Team của kỳ trước không còn trong danh sách team
+// kỳ hiện tại): cùng 1 tên luôn ra cùng 1 màu, các tên khác nhau phân biệt
+// được thay vì dồn chung 1 màu mặc định.
+function stableColorSlot(name, count) {
+  let h = 0;
+  const s = String(name ?? "");
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return h % count;
+}
+
 function tagBadgeAttrs(value) {
   const idx = state.tags.findIndex((t) => t.ten_tag === value);
-  if (idx === -1) return `class="status-badge status-default"`;
+  if (idx === -1) return `class="status-badge team-color-${stableColorSlot(value, TEAM_COLOR_COUNT)}"`;
   const c = TAG_PALETTE[idx % TAG_PALETTE.length];
   return `class="status-badge" style="background:${c.bg};color:${c.text}"`;
 }
@@ -447,7 +458,11 @@ function categoryBadgeAttrs(value) {
   if (value === "Nhiệm vụ tồn") return `class="status-badge tinh-chat-ton"`;
   if (value === "NV năm") return `class="status-badge tinh-chat-nv-nam"`;
   const idx = state.categoryOptions.findIndex((p) => p.ten_phan_loai === value);
-  if (idx === -1) return `class="status-badge status-default"`;
+  if (idx === -1) {
+    // Giá trị tự do không có trong danh mục -> màu hash theo tên trên bảng
+    // 36 màu (ít trùng hơn bảng 8 màu của danh mục).
+    return `class="status-badge team-color-${stableColorSlot(value, TEAM_COLOR_COUNT)}"`;
+  }
   const c = CATEGORY_PALETTE[idx % CATEGORY_PALETTE.length];
   return `class="status-badge" style="background:${c.bg};color:${c.text}"`;
 }
@@ -504,7 +519,9 @@ function teamColorSlotFor(teamName) {
 }
 function teamColorClass(teamName) {
   const slot = teamColorSlotFor(teamName);
-  return slot === undefined ? "status-default" : `team-color-${slot}`;
+  // Team không có trong danh sách kỳ hiện tại (kỳ trước/đổi tên) -> màu hash
+  // theo tên (ổn định, không chiếm slot của team thật ở đầu danh sách).
+  return slot === undefined ? `team-color-${stableColorSlot(teamName, TEAM_COLOR_COUNT)}` : `team-color-${slot}`;
 }
 
 // Mỗi Nhóm tiêu chí (trang Cấu hình → Cấu hình → Nhóm) 1 màu riêng — cùng cơ
