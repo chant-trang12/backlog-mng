@@ -2649,6 +2649,11 @@ select.tm-phanloai-select.status-default {
 }
 .tm-add-frame-toggle .caret { transition: transform 0.15s ease; }
 .tm-add-frame-toggle[aria-expanded="false"] .caret { transform: rotate(-90deg); }
+/* Rule chung button:hover của theme (theme-vidc.css: nền secondary-hover) phủ
+   lên nút toggle làm đổi màu khối nội bộ khác với nền khung khi di chuột
+   (user phản hồi ở khung "Trừ điểm cá nhân" popup Chấm điểm) -> giữ trong
+   suốt để luôn khớp nền khung (thường: --red-100, warn: #fff4e6). */
+.tm-add-frame-toggle:hover:not(:disabled) { background: transparent; }
 
 /* Khung "Trừ điểm cá nhân" (popup Chấm điểm) — màu cam cảnh báo (khớp màu
    badge .status-tru-diem) thay vì nền trung tính như .tm-add-frame thường,
