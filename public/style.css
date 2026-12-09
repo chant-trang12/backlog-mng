@@ -2993,6 +2993,10 @@ button.btn-split-even:hover { background: #b83f44; border-color: #b83f44; }
 #home-ranking-team-table tbody tr { cursor: pointer; }
 #home-ranking-team-table tbody tr:hover { background: var(--bg); }
 #home-ranking-team-table tbody tr.active { background: var(--bg); font-weight: 700; }
+/* Khung bảng Ranking Team ôm sát nội dung (bảng chỉ max-width 420px, trước
+   đây khung .table-wrap dàn full chiều rộng card -> bên phải trống rất nhiều,
+   user phản hồi). fit-content = bằng đúng chiều rộng bảng. */
+#home-tab-ranking .table-wrap { width: fit-content; max-width: 100%; }
 /* Bảng Nhân sự (Team & Nhân sự) — bấm 1 dòng xem chi tiết công việc tham
    gia, trừ ô checkbox/nút Sửa-Xóa (xem renderMemberTable trong app.js). 3
    cột cố định (checkbox/STT/Họ và Tên) có background riêng nên cần đồng bộ
