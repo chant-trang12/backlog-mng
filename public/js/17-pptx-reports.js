@@ -1451,7 +1451,7 @@ function renderPptxMixedBody(f) {
       }
       const style = b.type === "list" ? `<select data-mx="style">${Object.entries(PXM_STYLES).map(([k, v]) => `<option value="${k}" ${(b.style ?? "bullet") === k ? "selected" : ""}>${v}</option>`).join("")}</select>` : "";
       return `<div class="pxm-block" data-bid="${b.id}"><div class="pxm-head"><span class="pxm-type pxm-${b.type}">${PXM_TYPES[b.type]}</span>${style}<span class="pxm-tools write-action">
-        <button type="button" class="pptx-icon" data-act="mx-up" title="Lên" ${i === 0 ? "disabled" : ""}>↑</button><button type="button" class="pptx-icon" data-act="mx-down" title="Xuống" ${i === bs.length - 1 ? "disabled" : ""}>↓</button><button type="button" class="pptx-icon" data-act="mx-del" title="Xoá khối">🗑</button></span></div>${inner}</div>`;
+        <button type="button" class="pptx-icon" data-act="mx-up" title="Lên" ${i === 0 ? "disabled" : ""}>${svgIcon("i-chevron-up")}</button><button type="button" class="pptx-icon" data-act="mx-down" title="Xuống" ${i === bs.length - 1 ? "disabled" : ""}>${svgIcon("i-chevron-down")}</button><button type="button" class="pptx-icon" data-act="mx-del" title="Xoá khối">${svgIcon("i-trash")}</button></span></div>${inner}</div>`;
     })
     .join("");
   const empty = bs.length ? "" : '<div class="pptx-hint"><span>Chưa có nội dung. Thêm đoạn văn, danh sách hoặc bảng — các khối xếp nối tiếp nhau trên slide theo đúng thứ tự.</span></div>';
