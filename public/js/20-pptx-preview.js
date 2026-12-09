@@ -150,13 +150,13 @@ function pvShapeHtml(sh) {
             if (c.fill) st.push(`background:${c.fill}`);
             const head = sh.headerRow && ri === 0;
             if (head && !c.fill) st.push("background:#e7e5e4;font-weight:700");
-            return `<td${c.span ? ` colspan="${c.span}"` : ""} class="${c.code ? "pv-hit pv-cell" : ""}" ${c.code ? `data-code="${pxEsc(c.code)}"` : ""} ${edit ? `data-row="${pxEsc(c.row)}" data-sub="${pxEsc(c.sub)}"` : ""} style="${st.join(";")}">${c.paras.map((p) => pvParaHtml(p, null)).join("")}</td>`;
+            return `<td${c.span ? ` colspan="${c.span}"` : ""}${c.rowspan ? ` rowspan="${c.rowspan}"` : ""} class="${c.code ? "pv-hit pv-cell" : ""}" ${c.code ? `data-code="${pxEsc(c.code)}"` : ""} ${edit ? `data-row="${pxEsc(c.row)}" data-sub="${pxEsc(c.sub)}"` : ""} style="${st.join(";")}">${c.paras.map((p) => pvParaHtml(p, null)).join("")}</td>`;
           })
           .join("");
         return `<tr style="height:${px2(r.h)}">${cells}</tr>`;
       })
       .join("");
-    return `<div class="pv-shape pv-table-wrap" style="left:${px2(sh.x)};top:${px2(sh.y)};width:${px2(sh.w)}"><table class="pv-table" style="width:100%"><colgroup>${sh.cols.map((w) => `<col style="width:${((w / total) * 100).toFixed(2)}%"/>`).join("")}</colgroup><tbody>${rowsHtml}</tbody></table>${pvCommentBadge(sh.codes)}</div>`;
+    return `<div class="pv-shape pv-table-wrap"${pvMixAttr(sh)} style="left:${px2(sh.x)};top:${px2(sh.y)};width:${px2(sh.w)}"><table class="pv-table" style="width:100%"><colgroup>${sh.cols.map((w) => `<col style="width:${((w / total) * 100).toFixed(2)}%"/>`).join("")}</colgroup><tbody>${rowsHtml}</tbody></table>${pvCommentBadge(sh.codes)}</div>`;
   }
   // text
   const hasText = (sh.paras ?? []).some((p) => p.runs.some((r) => r.t.trim()));
@@ -168,7 +168,38 @@ function pvShapeHtml(sh) {
   if (sh.codes?.length) cls.push("pv-hit");
   if (sh.codes?.length && !hasText && editable) cls.push("pv-empty");
   const inner = (sh.paras ?? []).map((p) => pvParaHtml(p, null)).join("");
-  return `<div class="${cls.join(" ")}" ${sh.codes?.length ? `data-code="${pxEsc(sh.codes[0])}"` : ""} style="${pvBox(sh)}"><div class="pv-text" style="--k:${k};padding:${t}px ${r}px ${b}px ${l}px;justify-content:${pvAnchor(sh.anchor)}">${inner}</div>${pvCommentBadge(sh.codes)}</div>`;
+  // Phần chữ của "Nội dung hỗn hợp": cao theo nội dung thật (tối thiểu bằng ước lượng) để không bao giờ cắt chữ.
+  const box = sh.mix ? `${pvBox(sh)};height:auto;min-height:${px2(sh.h)}` : pvBox(sh);
+  return `<div class="${cls.join(" ")}"${pvMixAttr(sh)} ${sh.codes?.length ? `data-code="${pxEsc(sh.codes[0])}"` : ""} style="${box}"><div class="pv-text" style="--k:${k};padding:${t}px ${r}px ${b}px ${l}px;justify-content:${pvAnchor(sh.anchor)}">${inner}</div>${pvCommentBadge(sh.codes)}</div>`;
+}
+const pvMixAttr = (sh) => (sh.mix ? ` data-mix="${pxEsc(sh.codes?.[0] ?? "")}" data-mix-y="${sh.y / PT}" data-mix-h="${sh.h / PT}" data-mix-end="${sh.mix / PT}"` : "");
+// "Nội dung hỗn hợp": xếp lại các phần (đoạn văn / danh sách / bảng) theo chiều cao THẬT trên trình duyệt — phần nào cao
+// hơn ước lượng thì đẩy các phần sau xuống (giữ khoảng cách gốc) => chữ không bao giờ chồng lên nhau. Vượt đáy vùng -> báo tràn.
+function pvRestackMixed(el) {
+  const groups = new Map();
+  el.querySelectorAll("[data-mix]").forEach((n) => {
+    if (!groups.has(n.dataset.mix)) groups.set(n.dataset.mix, []);
+    groups.get(n.dataset.mix).push(n);
+  });
+  const over = new Set();
+  for (const [code, nodes] of groups) {
+    let shift = 0;
+    let prevEnd = null; // đáy ước lượng của phần trước
+    let prevReal = null; // đáy thật của phần trước
+    for (const n of nodes) {
+      const y = Number(n.dataset.mixY);
+      const h = Number(n.dataset.mixH);
+      if (prevEnd != null) shift = Math.max(shift, prevReal - prevEnd);
+      const top = y + shift;
+      n.style.top = `${top}px`;
+      const t = n.querySelector(".pv-text");
+      const realH = t ? Math.max(h, [...t.children].reduce((a, c) => a + c.offsetHeight, 0)) : n.offsetHeight;
+      prevEnd = y + h;
+      prevReal = top + realH;
+    }
+    if (prevReal != null && prevReal > Number(nodes[0].dataset.mixEnd) + 2) over.add(code);
+  }
+  return over;
 }
 function pvRenderSlide() {
   const slide = pvSlide();
@@ -191,10 +222,14 @@ function pvRenderSlide() {
   pvMarkActive();
   // Cỡ chữ: khung có nội dung báo cáo đã được server co vừa khung (cùng tỉ lệ với file xuất). Đo lại thực tế: còn tràn khung
   // (nội dung quá dài so với khung, co tối đa vẫn không vừa) -> viền đỏ + cảnh báo ở cột phải để người nhập rút gọn / tách ý.
-  pv.overflow = new Set();
+  pv.overflow = pvRestackMixed(el);
   el.querySelectorAll(".pv-text-shape").forEach((box) => {
     const t = box.querySelector(".pv-text");
     if (!t || !box.dataset.code) return;
+    if (box.dataset.mix) {
+      if (box.classList.contains("pv-overflow")) pv.overflow.add(box.dataset.code);
+      return; // đã xét ở pvRestackMixed
+    }
     // Chiều cao nội dung thật = tổng chiều cao các đoạn + lề trong của khung.
     const cs = getComputedStyle(t);
     const contentH = [...t.children].reduce((h, c) => h + c.offsetHeight, 0) + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
@@ -462,7 +497,7 @@ function pvRenderSide() {
       <div class="pv-cm-form write-action"><textarea id="pv-cm-input" rows="3" placeholder="Viết góp ý cho đầu mục này…"></textarea><button type="button" class="small primary" id="pv-cm-add">Gửi góp ý</button></div></div>`
     : `<p class="muted pv-pick-hint">Bấm vào nội dung trên slide (hoặc chọn một đầu mục ở trên) để xem và viết góp ý${pv.ro ? "" : ". Đoạn văn, danh sách và ô bảng còn sửa trực tiếp được"}.</p>`;
   const warn = pv.overflow?.size
-    ? `<div class="pv-over-warn">⚠ Có ${pv.overflow.size} đầu mục <b>dài hơn khung</b> trên slide: chữ đã được co nhỏ tối đa nhưng vẫn tràn. Nên rút gọn nội dung, gộp ý hoặc tách sang slide khác.</div>`
+    ? `<div class="pv-over-warn">⚠ Có ${pv.overflow.size} đầu mục <b>dài hơn khung</b> trên slide: chữ phải co rất nhỏ hoặc co tối đa vẫn tràn. Nên rút gọn nội dung, gộp ý hoặc tách sang slide khác.</div>`
     : "";
   side.innerHTML = `<div class="pv-side-title">Slide ${pv.no}${pv.ro ? ' <span class="pptx-pill muted-pill">Chỉ xem + góp ý</span>' : ""}</div>${warn}<div class="pv-fields">${list}</div>${thread}`;
 }

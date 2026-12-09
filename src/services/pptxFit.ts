@@ -27,7 +27,7 @@ function textWidth(text: string, sz: number, bold?: boolean): number {
 }
 
 // Số dòng sau khi ngắt theo từ trong bề rộng avail (pt).
-function lineCount(p: FitPara, scale: number, avail: number): number {
+export function lineCount(p: FitPara, scale: number, avail: number): number {
   const sz = p.sz * scale;
   const width = Math.max(10, avail - (p.indentPt ?? 0) - (p.bullet ? sz * 0.8 : 0));
   let lines = 0;

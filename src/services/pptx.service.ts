@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import { mixedToXml, type MixedBlock, type MixedLayout } from "./pptxMixed.js";
 
 // Đọc/điền file mẫu .pptx bằng JSZip + thao tác trực tiếp trên XML slide.
 // Quy ước mã giữ chỗ (đặt trong ô văn bản/ô bảng của slide):
@@ -149,7 +150,8 @@ const CAPTION_H = 28 * EMU_PT; // chỗ dành cho dòng chú thích dưới ản
 export interface FillData {
   // code -> giá trị: chuỗi (tự điền/đoạn văn), mảng chuỗi (danh sách), mảng object (bảng chỉ tiêu)
   [code: string]: {
-    kind: "auto" | "paragraph" | "list" | "table" | "image";
+    kind: "auto" | "paragraph" | "list" | "table" | "image" | "mixed";
+    blocks?: MixedBlock[]; // kind "mixed": các khối nội dung theo thứ tự
     text?: string;
     items?: string[];
     rows?: FillItem[];
@@ -162,7 +164,7 @@ function replaceTokens(text: string, scalar: (code: string, sub?: string) => str
 }
 
 // Điền dữ liệu vào file mẫu. Mã không có dữ liệu -> thay bằng chuỗi rỗng.
-export async function fillPptx(buffer: Buffer, data: FillData, comments: SlideComment[] = [], fit?: Map<string, Map<string, number>>): Promise<Buffer> {
+export async function fillPptx(buffer: Buffer, data: FillData, comments: SlideComment[] = [], fit?: Map<string, Map<string, number>>, mixed?: Map<string, Map<string, MixedLayout>>): Promise<Buffer> {
   const zip = await JSZip.loadAsync(buffer);
   let imageCounter = 0;
   // Điền cả slide lẫn ghi chú thuyết trình (Notes).
@@ -218,6 +220,22 @@ export async function fillPptx(buffer: Buffer, data: FillData, comments: SlideCo
       return pic + cap;
     });
     if (pending.length && /^ppt\/slides\/slide\d+\.xml$/.test(s.name)) await attachImages(zip, s.name, pending);
+
+    // 1c) "Nội dung hỗn hợp": thay cả khung chữ chứa mã bằng các khung chữ + bảng PowerPoint đã dàn trang ở bản xem trước
+    //     (giữ font/màu của chữ mẫu). Khung có mã hỗn hợp mà không có dàn trang (thiếu dữ liệu) -> bỏ khung.
+    const mm = mixed?.get(s.name);
+    let mixedId = 7000;
+    xml = xml.replace(SP_RE, (sp) => {
+      const tok = [...paragraphsText(sp).matchAll(TOKEN_RE)].filter((m) => !m[2]).map((m) => nfc(m[1])).find((c) => data[c]?.kind === "mixed");
+      if (!tok) return sp;
+      const id = sp.match(/<p:cNvPr\b[^>]*\bid="(\d+)"/)?.[1];
+      const layout = id ? mm?.get(id) : undefined;
+      if (!layout) return "";
+      const baseRPr = sp.match(/<a:r>\s*(<a:rPr\b[^>]*\/>|<a:rPr\b[\s\S]*?<\/a:rPr>)/)?.[1] ?? "";
+      const out = mixedToXml(layout, baseRPr, mixedId);
+      mixedId += 50;
+      return out;
+    });
 
     // 2) Đoạn văn có mã {{ma}} (không có phần .cot).
     xml = xml.replace(PARA_RE, (p) => {

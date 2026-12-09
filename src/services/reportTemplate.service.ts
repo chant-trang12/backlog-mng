@@ -5,15 +5,16 @@ import { PERIOD_TYPES, type PeriodType } from "./reportPeriod.util.js";
 
 export class ReportError extends Error {}
 
-export type FieldKind = "auto" | "table" | "list" | "paragraph" | "image";
+export type FieldKind = "auto" | "table" | "list" | "paragraph" | "image" | "mixed";
 export type FieldSource = "manual" | "sum" | "suggest" | "last" | "prior_year" | "auto";
-export const FIELD_KINDS: FieldKind[] = ["auto", "table", "list", "paragraph", "image"];
+export const FIELD_KINDS: FieldKind[] = ["auto", "table", "list", "paragraph", "image", "mixed"];
 export const SOURCES_BY_KIND: Record<FieldKind, FieldSource[]> = {
   auto: ["auto"],
   table: ["manual", "sum", "last", "prior_year"],
   list: ["manual", "suggest", "last"],
   paragraph: ["manual", "last"],
   image: ["manual"],
+  mixed: ["manual", "last"], // Nội dung hỗn hợp: đoạn văn + danh sách + bảng tự do xếp nối tiếp
 };
 
 export interface TemplateField {

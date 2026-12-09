@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { db } from "../db/database.js";
 import { assertDepartmentInScope, type DataScope } from "./scope.util.js";
 import { fillPptx, type FillData } from "./pptx.service.js";
-import { buildPreviewModel, fitScalesOf } from "./pptxPreview.service.js";
+import { buildPreviewModel, fitScalesOf, mixedLayoutsOf } from "./pptxPreview.service.js";
+import type { MixedBlock } from "./pptxMixed.js";
 import { ReportError, getTemplateFile, type TemplateField } from "./reportTemplate.service.js";
 import { listReportComments } from "./reportComment.service.js";
 import { imageMetaByCode, imageRowsForExport } from "./reportImage.service.js";
@@ -27,7 +28,18 @@ export interface ListItem {
   selected?: boolean; // chỉ có ở danh sách "gợi ý từ kỳ con": false = chưa tick, không đưa vào báo cáo
   src?: string; // nhãn kỳ con nguồn (VD "T7")
 }
-export type Content = { rows?: TableRow[]; items?: ListItem[]; text?: string };
+// Nội dung hỗn hợp: các khối nối tiếp nhau (đoạn văn / danh sách / bảng tự do).
+export interface MixedBlockContent {
+  id: string;
+  type: "text" | "list" | "table";
+  text?: string; // text: đoạn văn (nhiều dòng); list: mỗi dòng 1 mục
+  style?: "bullet" | "check" | "number" | "dash"; // list
+  groups?: string[]; // table: tiêu đề tầng trên theo từng cột ("" = không có); cột kề nhau cùng chữ -> gộp
+  columns?: string[]; // table: tiêu đề cột
+  rows?: string[][]; // table: dữ liệu
+  total?: boolean; // table: dòng cuối là dòng Tổng (in đậm)
+}
+export type Content = { rows?: TableRow[]; items?: ListItem[]; text?: string; blocks?: MixedBlockContent[] };
 
 const newId = () => randomUUID().slice(0, 8);
 const str = (v: unknown) => (v == null ? "" : String(v).trim());
@@ -66,6 +78,28 @@ export function sanitizeContent(kind: string, raw: any): Content {
     };
   }
   if (kind === "paragraph") return { text: String(raw?.text ?? "").slice(0, 20000) };
+  if (kind === "mixed") {
+    const blocks = Array.isArray(raw?.blocks) ? raw.blocks : [];
+    const cell = (v: unknown) => String(v ?? "").slice(0, 500);
+    return {
+      blocks: blocks.slice(0, 30).flatMap((b: any): MixedBlockContent[] => {
+        const id = str(b?.id) || newId();
+        if (b?.type === "text") return [{ id, type: "text", text: String(b?.text ?? "").slice(0, 10000) }];
+        if (b?.type === "list") {
+          const style = ["bullet", "check", "number", "dash"].includes(b?.style) ? b.style : "bullet";
+          return [{ id, type: "list", style, text: String(b?.text ?? "").slice(0, 10000) }];
+        }
+        if (b?.type === "table") {
+          const columns = (Array.isArray(b?.columns) ? b.columns : []).slice(0, 15).map(cell);
+          const n = Math.max(1, columns.length);
+          const fit = (r: unknown) => Array.from({ length: n }, (_, i) => cell(Array.isArray(r) ? r[i] : ""));
+          const groups = Array.isArray(b?.groups) ? fit(b.groups) : undefined; // có mảng = bật tiêu đề 2 tầng (kể cả chưa nhập nhóm)
+          return [{ id, type: "table", columns: columns.length ? columns : [""], ...(groups ? { groups } : {}), rows: (Array.isArray(b?.rows) ? b.rows : []).slice(0, 60).map(fit), total: !!b?.total }];
+        }
+        return [];
+      }),
+    };
+  }
   return {};
 }
 
@@ -74,6 +108,8 @@ function isEmpty(kind: string, c: Content | undefined): boolean {
   if (kind === "table") return !(c.rows ?? []).some((r) => r.ten);
   if (kind === "list") return !(c.items ?? []).some((i) => i.text && i.selected !== false);
   if (kind === "paragraph") return !(c.text ?? "").trim();
+  if (kind === "mixed")
+    return !(c.blocks ?? []).some((b) => (b.type === "table" ? (b.rows ?? []).some((r) => r.some((x) => x.trim())) : !!(b.text ?? "").trim()));
   return false;
 }
 
@@ -209,7 +245,7 @@ export async function createReport(dept: number, type: PeriodType, year: number,
   const prevSections = prevReport ? await loadSections(prevReport.id) : new Map<string, Content>();
   for (const f of fields) {
     if (f.kind === "auto" || f.kind === "image") continue;
-    let content: Content = agg.result.get(f.code) ?? (f.kind === "table" ? { rows: [] } : f.kind === "list" ? { items: [] } : { text: "" });
+    let content: Content = agg.result.get(f.code) ?? (f.kind === "table" ? { rows: [] } : f.kind === "list" ? { items: [] } : f.kind === "mixed" ? { blocks: [] } : { text: "" });
     // Tháng: bảng "mang sang" giữ tên chỉ tiêu + đơn vị, bỏ số liệu.
     if (type === "month" && f.kind === "table" && f.carry_over && f.source !== "prior_year") {
       const old = prevSections.get(f.code)?.rows ?? [];
@@ -402,6 +438,7 @@ export async function buildFillData(reportId: number, report: any, fields: Templ
     }
     if (f.kind === "auto") data[f.code] = { kind: "auto", text: label };
     else if (f.kind === "paragraph") data[f.code] = { kind: "paragraph", text: c?.text ?? "" };
+    else if (f.kind === "mixed") data[f.code] = { kind: "mixed", blocks: (c?.blocks ?? []) as MixedBlock[] };
     else if (f.kind === "list") data[f.code] = { kind: "list", items: (c?.items ?? []).filter((i) => i.text && i.selected !== false).map((i) => i.text) };
     else {
       const shown = (c?.rows ?? []).filter((r) => r.ten);
@@ -429,7 +466,9 @@ export async function exportReport(id: number, byUser: string | null, scope: Dat
   const fields = await loadFields(tplFile.id);
   const { data, rowIds, missingRequired } = await buildFillData(id, report, fields);
   // Tỉ lệ co chữ vừa khung — cùng cách tính với bản xem trước, để file xuất trông như lúc xem trước.
-  const fit = fitScalesOf(await buildPreviewModel(Buffer.from(tplFile.file_data), data, { reportId: id, rowIds }));
+  const pvModel = await buildPreviewModel(Buffer.from(tplFile.file_data), data, { reportId: id, rowIds });
+  const fit = fitScalesOf(pvModel);
+  const mixed = mixedLayoutsOf(pvModel); // Nội dung hỗn hợp: dàn trang (chữ + bảng) đúng như bản xem trước
   // Góp ý của báo cáo -> Comment của slide trong file xuất (kèm tên đầu mục + trạng thái).
   const labelByCode = new Map(fields.map((f) => [f.code, f.label]));
   const slideByCode = new Map(fields.map((f) => [f.code, f.slide_no]));
@@ -440,7 +479,7 @@ export async function exportReport(id: number, byUser: string | null, scope: Dat
       date: (c.created_at as unknown) instanceof Date ? (c.created_at as unknown as Date) : new Date(String(c.created_at).replace(" ", "T") + (String(c.created_at).includes("T") ? "" : "Z")),
       text: `${c.status === "resolved" ? "[Đã xử lý] " : ""}[${labelByCode.get(c.field_code) ?? c.field_code}] ${c.content}`,
     }));
-  const file = await fillPptx(Buffer.from(tplFile.file_data), data, comments, fit);
+  const file = await fillPptx(Buffer.from(tplFile.file_data), data, comments, fit, mixed);
   const fileName = exportFileName(type, report.year, report.idx);
   const last = (await db("report_versions").where({ report_id: id }).max({ m: "version_no" }).first()) as any;
   const versionNo = Number(last?.m ?? 0) + 1;
