@@ -1512,6 +1512,21 @@ th {
   text-align: center;
   vertical-align: middle;
 }
+#cbnv-table .cbnv-inline-select {
+  min-width: 0;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+#cbnv-table .cbnv-inline-select[data-field="xep_loai"] {
+  text-align: center;
+}
+#cbnv-table .cbnv-inline-select:disabled {
+  cursor: not-allowed;
+  opacity: 0.75;
+}
 
 /* Thanh cuộn ngang phía trên bảng Nhiệm vụ (Backlog) — bảng nhiều cột,
    thanh cuộn mặc định của trình duyệt chỉ nằm ở CUỐI bảng nên phải cuộn dọc
@@ -4530,3 +4545,11 @@ button.wk-docx-btn:hover { background: #b9e4e0; }
 button.sys-btn-del { background: var(--delete-light); border-color: #fbc9d1; color: var(--delete); }
 button.sys-btn-del[hidden] { display: none; }
 .sys-ft-del.off, button.sys-btn-del.off { opacity: 0.45; cursor: not-allowed; }
+
+/* Xem trước PowerPoint: khung nội dung tràn (co chữ tối đa vẫn không vừa). */
+.pv-text-shape.pv-overflow { outline: 2px dashed #ee0033; outline-offset: 1px; }
+.pv-text-shape.pv-overflow .pv-text { overflow: hidden; }
+.pv-over-warn { margin: 6px 0 10px; padding: 8px 10px; border-radius: 8px; background: #fff1f3; border: 1px solid #fbc9d1; color: #9f1239; font-size: 0.82rem; line-height: 1.4; }
+.pv-field i.over { background: #ffe1e6; color: #d1003a; }
+/* Đoạn văn giữ đúng chiều cao tự nhiên (không bị flex ép co làm các dòng chồng lên nhau). */
+.pv-text > .pv-p { flex-shrink: 0; }

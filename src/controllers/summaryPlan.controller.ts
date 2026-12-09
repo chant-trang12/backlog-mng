@@ -89,8 +89,12 @@ export async function exportCbnvXepLoaiHandler(req: Request, res: Response) {
   const requestedDepartmentId = req.query.department_id != null ? Number(req.query.department_id) : null;
   const departmentId = resolveListDepartmentId(scopeOf(req), requestedDepartmentId);
   const rows = departmentId === SCOPE_EMPTY ? [] : await listCbnvXepLoai(periodId, departmentId);
+  const deptName =
+    departmentId != null && departmentId !== SCOPE_EMPTY
+      ? ((await listDepartments()).find((d) => d.id === departmentId)?.name ?? rows[0]?.department_name ?? "")
+      : "";
 
-  const buffer = await exportCbnvXepLoaiToExcel(rows, period.label);
+  const buffer = await exportCbnvXepLoaiToExcel(rows, period.label, deptName);
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   res.setHeader("Content-Disposition", `attachment; filename="cbnv-xep-loai.xlsx"`);
   res.send(Buffer.from(buffer));
@@ -120,7 +124,7 @@ export async function fetchKiHandler(req: Request, res: Response) {
       xep_loai: String(e.xep_loai ?? "").trim(),
       // e?.diem_danh_gia != null trước — Number(null) = 0 (hữu hạn!), dùng
       // thẳng Number.isFinite(Number(null)) sẽ nhầm null thành 0 thay vì
-      // giữ đúng ý nghĩa "chưa có điểm quy đổi" (Xếp loại D/E/K).
+      // giữ đúng ý nghĩa "chưa có điểm quy đổi" (Xếp loại E/K/A+).
       diem_danh_gia: e?.diem_danh_gia != null && Number.isFinite(Number(e.diem_danh_gia)) ? Number(e.diem_danh_gia) : null,
       xep_loai_ket_qua: e?.xep_loai_ket_qua != null ? String(e.xep_loai_ket_qua).trim() || null : null,
     }));

@@ -53,7 +53,7 @@ export interface UpsertCbnvXepLoaiInput {
 // quả lên để upsert, không tính lại ở server (xem câu trả lời user: giữ
 // nguyên thuật toán hiện có ở FE, không viết lại ở backend). diem_danh_gia
 // suy TRỰC TIẾP từ xep_loai theo bảng quy đổi user chốt (A=4.00/B=3.40/
-// C=3.00, D/E chưa có — null, K không tính — null); xep_loai_ket_qua suy
+// C=3.00, D=2.40, E chưa có — null, K không tính — null); xep_loai_ket_qua suy
 // TIẾP từ diem_danh_gia theo thang 5 mức user gửi ảnh (Vượt xa yêu cầu/
 // Vượt yêu cầu/Đạt yêu cầu/Gần đạt yêu cầu/Không đạt yêu cầu/Không đánh
 // giá) — xem CBNV_XEP_LOAI_DIEM/cbnvXepLoaiKetQuaFromDiem ở 15-summary-plan.js.

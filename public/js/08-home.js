@@ -761,7 +761,7 @@ function homeResolveDataSource(key, team, eligible) {
     }
     case "ty_le_khoi_tao": {
       const r = state.creationRates.find((x) => x.period_id === state.homePeriodId && x.team_name === team);
-      return r ? r.grand_total : null; // %
+      return r ? r.grand_total * 100 : null; // % (grand_total là phân số 0-1)
     }
     case "dem_tuan_thu":
       return homeComplianceCount(team);

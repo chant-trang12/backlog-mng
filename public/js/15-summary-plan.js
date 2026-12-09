@@ -17,21 +17,101 @@ async function loadCbnvXepLoai() {
   renderCbnvTable();
 }
 
-function filteredCbnvRecords() {
-  const term = (state.cbnvSearch ?? "").trim().toLowerCase();
-  if (!term) return state.cbnvRecords;
-  return state.cbnvRecords.filter((r) =>
-    [r.ma_nhan_vien, r.ho_va_ten, r.chuc_danh, r.don_vi, r.department_name, r.to_nhom]
-      .some((v) => (v ?? "").toLowerCase().includes(term)),
-  );
+function cbnvCompareText(a, b) {
+  return (a ?? "").trim().localeCompare((b ?? "").trim(), "vi", { numeric: true, sensitivity: "base" });
 }
 
-// Tick "Nghỉ thai sản": các cột điểm/xếp loại (trừ cột "Xếp loại") hiện chữ "Nghỉ thai sản".
-// Tick "Không KI": cột "Điểm đánh giá" hiện "Không KI" và cột "Xếp loại kết quả thực hiện mục tiêu nhiệm vụ/công
-// việc" hiện "Đạt yêu cầu" (nghỉ thai sản được ưu tiên nếu tick cả hai). kiText: chữ hiện khi tick Không KI.
-function cbnvShow(r, value, kiText = null) {
-  if (r.nghi_thai_san) return '<span class="cbnv-flag cbnv-flag-thaisan">Nghỉ thai sản</span>';
-  if (r.khong_ki && kiText) return kiText === "Không KI" ? '<span class="cbnv-flag cbnv-flag-khongki">Không KI</span>' : kiText;
+// Sắp theo Mã nhân viên từ nhỏ đến lớn (dòng trống Mã NV xếp xuống cuối).
+function compareCbnvByMaNhanVien(a, b) {
+  const maA = (a.ma_nhan_vien ?? "").trim();
+  const maB = (b.ma_nhan_vien ?? "").trim();
+  if (maA && !maB) return -1;
+  if (!maA && maB) return 1;
+  if (maA && maB) {
+    const byMa = maA.localeCompare(maB, "vi", { numeric: true, sensitivity: "base" });
+    if (byMa !== 0) return byMa;
+  }
+  return cbnvCompareText(a.to_nhom, b.to_nhom) || cbnvCompareText(a.ho_va_ten, b.ho_va_ten);
+}
+
+function filteredCbnvRecords() {
+  const term = (state.cbnvSearch ?? "").trim().toLowerCase();
+  const list = !term
+    ? [...state.cbnvRecords]
+    : state.cbnvRecords.filter((r) =>
+        [r.ma_nhan_vien, r.ho_va_ten, r.chuc_danh, r.don_vi, r.department_name, r.to_nhom]
+          .some((v) => (v ?? "").toLowerCase().includes(term)),
+      );
+  return list.sort(compareCbnvByMaNhanVien);
+}
+
+const CBNV_GHI_CHU_THAI_SAN = "Không đánh giá do nhân sự đang nghỉ thai sản";
+const CBNV_GHI_CHU_KHONG_KI = "Không đánh giá do nhân sự chưa hết thời gian thử việc";
+
+const CBNV_XEP_LOAI_KET_QUA_OPTIONS = [
+  "Vượt xa yêu cầu",
+  "Vượt yêu cầu",
+  "Đạt yêu cầu",
+  "Gần đạt yêu cầu",
+  "Không đạt yêu cầu",
+  "Không đánh giá",
+];
+const CBNV_TUAN_THU_DIA_DIEM_OPTIONS = ["Tuân thủ", "Không tuân thủ"];
+const CBNV_TUAN_THU_NOI_QUY_OPTIONS = [
+  "Tuân thủ",
+  "Vi phạm nhưng chưa đến mức bị xử lý kỷ luật",
+  "Bị xử lý kỷ luật lao động",
+];
+const CBNV_XEP_LOAI_KI_OPTIONS = ["A+", "A", "B", "C", "D", "K"];
+
+function cbnvDefaultGhiChu(r) {
+  if (r.nghi_thai_san) return CBNV_GHI_CHU_THAI_SAN;
+  if (r.khong_ki) return CBNV_GHI_CHU_KHONG_KI;
+  return "";
+}
+
+function cbnvBuildUpdateBody(record, overrides = {}) {
+  return {
+    ma_nhan_vien: record.ma_nhan_vien ?? "",
+    ho_va_ten: record.ho_va_ten ?? "",
+    chuc_danh: record.chuc_danh ?? "",
+    don_vi: record.don_vi ?? "",
+    to_nhom: record.to_nhom ?? "",
+    diem_danh_gia: record.diem_danh_gia ?? null,
+    xep_loai_ket_qua: record.xep_loai_ket_qua ?? "",
+    tuan_thu_dia_diem: record.tuan_thu_dia_diem ?? "",
+    tuan_thu_noi_quy: record.tuan_thu_noi_quy ?? "",
+    xep_loai: record.xep_loai ?? "",
+    xep_loai_muc_do: record.xep_loai_muc_do ?? "",
+    ghi_chu_de_xuat: record.ghi_chu_de_xuat ?? "",
+    nghi_thai_san: !!record.nghi_thai_san,
+    khong_ki: !!record.khong_ki,
+    chu_y: record.chu_y ?? "",
+    ...overrides,
+  };
+}
+
+function cbnvSelectCell(r, field, displayValue, options, disabledTitle = "") {
+  const val = displayValue ?? "";
+  const list = val && !options.includes(val) ? [...options, val] : options;
+  const optsHtml = [
+    `<option value=""${val === "" ? " selected" : ""}>—</option>`,
+    ...list.map((o) => `<option value="${gnvEsc(o)}"${o === val ? " selected" : ""}>${gnvEsc(o)}</option>`),
+  ].join("");
+  const dis = disabledTitle ? ` disabled title="${gnvEsc(disabledTitle)}"` : "";
+  return `<td><select class="inline-cell-input cbnv-inline-select" data-id="${r.id}" data-field="${field}" data-prev="${gnvEsc(val)}"${dis}>${optsHtml}</select></td>`;
+}
+
+// Tick "Nghỉ thai sản": cột "Điểm đánh giá" để trống, cột "Xếp loại kết quả thực hiện mục tiêu nhiệm vụ/công việc"
+// hiện "Không đánh giá", cột "Tuân thủ địa điểm làm việc" & "Tuân thủ Nội quy lao động" hiện "Tuân thủ",
+// cột "Xếp loại Ki" hiện "K", cột "Xếp loại mức độ hoàn thành nhiệm vụ/công việc" hiện "Hoàn thành",
+// cột "Ghi chú, đề xuất..." tự điền lý do nghỉ thai sản nếu chưa nhập nội dung khác.
+// Tick "Không KI" (giống xếp loại K): cột "Điểm đánh giá" để trống, cột "Xếp loại kết quả thực hiện mục tiêu nhiệm
+// vụ/công việc" hiện "Không đánh giá", cột "Xếp loại Ki" hiện "K", cột "Ghi chú, đề xuất..." tự điền lý do chưa
+// hết thử việc (nghỉ thai sản được ưu tiên nếu tick cả hai). Giá trị gốc vẫn giữ nguyên trong dữ liệu.
+function cbnvShow(r, value, kiText = null, thaiSanText = null) {
+  if (r.nghi_thai_san && thaiSanText !== null) return thaiSanText;
+  if (r.khong_ki && kiText !== null) return kiText;
   return value ?? "";
 }
 
@@ -55,13 +135,45 @@ function renderCbnvTable() {
       <td>${r.don_vi ?? ""}</td>
       <td>${r.department_name ?? ""}</td>
       <td>${r.to_nhom ?? ""}</td>
-      <td>${cbnvShow(r, r.diem_danh_gia, "Không KI")}</td>
-      <td>${cbnvShow(r, r.xep_loai_ket_qua, "Đạt yêu cầu")}</td>
-      <td>${cbnvShow(r, r.tuan_thu_dia_diem)}</td>
-      <td>${cbnvShow(r, r.tuan_thu_noi_quy)}</td>
-      <td>${r.xep_loai ?? ""}</td>
-      <td>${cbnvShow(r, r.xep_loai_muc_do)}</td>
-      <td>${(r.ghi_chu_de_xuat ?? "").replace(/\n/g, "<br/>")}</td>
+      <td>${cbnvShow(r, r.diem_danh_gia, "", "")}</td>
+      ${cbnvSelectCell(
+        r,
+        "xep_loai_ket_qua",
+        cbnvShow(r, r.xep_loai_ket_qua, "Không đánh giá", "Không đánh giá"),
+        CBNV_XEP_LOAI_KET_QUA_OPTIONS,
+        r.nghi_thai_san
+          ? "Đang đánh dấu Nghỉ thai sản — bỏ tick trong Sửa để đổi"
+          : r.khong_ki
+            ? "Đang đánh dấu Không KI — bỏ tick trong Sửa để đổi"
+            : "",
+      )}
+      ${cbnvSelectCell(
+        r,
+        "tuan_thu_dia_diem",
+        cbnvShow(r, r.tuan_thu_dia_diem, null, "Tuân thủ"),
+        CBNV_TUAN_THU_DIA_DIEM_OPTIONS,
+        r.nghi_thai_san ? "Đang đánh dấu Nghỉ thai sản — bỏ tick trong Sửa để đổi" : "",
+      )}
+      ${cbnvSelectCell(
+        r,
+        "tuan_thu_noi_quy",
+        cbnvShow(r, r.tuan_thu_noi_quy, null, "Tuân thủ"),
+        CBNV_TUAN_THU_NOI_QUY_OPTIONS,
+        r.nghi_thai_san ? "Đang đánh dấu Nghỉ thai sản — bỏ tick trong Sửa để đổi" : "",
+      )}
+      ${cbnvSelectCell(
+        r,
+        "xep_loai",
+        r.nghi_thai_san || r.khong_ki ? "K" : r.xep_loai ?? "",
+        CBNV_XEP_LOAI_KI_OPTIONS,
+        r.nghi_thai_san
+          ? "Đang đánh dấu Nghỉ thai sản — bỏ tick trong Sửa để đổi"
+          : r.khong_ki
+            ? "Đang đánh dấu Không KI — bỏ tick trong Sửa để đổi"
+            : "",
+      )}
+      <td>${cbnvShow(r, r.xep_loai_muc_do, null, "Hoàn thành")}</td>
+      <td>${((r.ghi_chu_de_xuat || cbnvDefaultGhiChu(r)) ?? "").replace(/\n/g, "<br/>")}</td>
       <td>${(r.chu_y ?? "").replace(/\n/g, "<br/>")}</td>
       <td><div class="actions-cell">
         <button class="small btn-edit write-action cbnv-edit-btn">Sửa</button>
@@ -72,6 +184,38 @@ function renderCbnvTable() {
     .join("");
 
   syncCbnvStickyHeadOffset();
+
+  document.getElementById("cbnv-tbody").querySelectorAll(".cbnv-inline-select").forEach((sel) => {
+    sel.addEventListener("change", async () => {
+      const id = Number(sel.dataset.id);
+      const field = sel.dataset.field;
+      const record = state.cbnvRecords.find((r) => r.id === id);
+      if (!record) return;
+      const val = sel.value;
+      const overrides = { [field]: val };
+      if (field === "xep_loai") {
+        if (val === "K") {
+          overrides.diem_danh_gia = null;
+          overrides.xep_loai_ket_qua = "Không đánh giá";
+        } else if (CBNV_XEP_LOAI_DIEM[val] != null) {
+          const diem = CBNV_XEP_LOAI_DIEM[val];
+          overrides.diem_danh_gia = diem;
+          overrides.xep_loai_ket_qua = cbnvXepLoaiKetQuaFromDiem(diem);
+        }
+      }
+      try {
+        await api(`/api/cbnv-xep-loai/${id}`, {
+          method: "PUT",
+          body: JSON.stringify(cbnvBuildUpdateBody(record, overrides)),
+        });
+        await loadCbnvXepLoai();
+        showToast("Đã cập nhật.", "success");
+      } catch (err) {
+        sel.value = sel.dataset.prev ?? "";
+        showToast(err.message);
+      }
+    });
+  });
 
   document.getElementById("cbnv-tbody").querySelectorAll(".cbnv-edit-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -124,6 +268,20 @@ document.getElementById("cbnv-f-ho-va-ten")?.addEventListener("change", async (e
   if (code) document.getElementById("cbnv-f-ma-nhan-vien").value = code;
 });
 
+function cbnvSetSelectValueWithLegacy(selId, value) {
+  const sel = document.getElementById(selId);
+  if (!sel) return;
+  sel.querySelectorAll("option[data-legacy]").forEach((o) => o.remove());
+  if (value && ![...sel.options].some((o) => o.value === value)) {
+    const opt = document.createElement("option");
+    opt.value = value;
+    opt.textContent = value;
+    opt.dataset.legacy = "1";
+    sel.appendChild(opt);
+  }
+  sel.value = value ?? "";
+}
+
 function openCbnvEditDialog(record) {
   if (!record) return;
   state.cbnvEditingId = record.id;
@@ -133,31 +291,56 @@ function openCbnvEditDialog(record) {
   document.getElementById("cbnv-f-don-vi").value = record.don_vi ?? "";
   document.getElementById("cbnv-f-to-nhom").value = record.to_nhom ?? "";
   document.getElementById("cbnv-f-diem").value = record.diem_danh_gia ?? "";
-  document.getElementById("cbnv-f-xep-loai-ket-qua").value = record.xep_loai_ket_qua ?? "";
+  cbnvSetSelectValueWithLegacy("cbnv-f-xep-loai-ket-qua", record.xep_loai_ket_qua ?? "");
   // Mặc định "Tuân thủ" khi chưa có giá trị (user yêu cầu) — thay vì để
   // trống "—".
-  document.getElementById("cbnv-f-tuan-thu-dia-diem").value = record.tuan_thu_dia_diem ?? "Tuân thủ";
-  document.getElementById("cbnv-f-tuan-thu-noi-quy").value = record.tuan_thu_noi_quy ?? "Tuân thủ";
-  // Giá trị Xếp loại không có trong danh sách (VD "K" từ "Lấy thông tin xếp loại", dữ liệu import) -> thêm tạm
+  cbnvSetSelectValueWithLegacy("cbnv-f-tuan-thu-dia-diem", record.tuan_thu_dia_diem ?? "Tuân thủ");
+  cbnvSetSelectValueWithLegacy("cbnv-f-tuan-thu-noi-quy", record.tuan_thu_noi_quy ?? "Tuân thủ");
+  // Giá trị Xếp loại không có trong danh sách (VD "E" từ dữ liệu cũ) -> thêm tạm
   // để mở popup rồi Lưu KHÔNG làm mất giá trị (select gán giá trị lạ sẽ về rỗng).
-  const xepLoaiSel = document.getElementById("cbnv-f-xep-loai");
-  xepLoaiSel.querySelectorAll("option[data-legacy]").forEach((o) => o.remove());
-  if (record.xep_loai && ![...xepLoaiSel.options].some((o) => o.value === record.xep_loai)) {
-    const opt = document.createElement("option");
-    opt.value = record.xep_loai;
-    opt.textContent = record.xep_loai;
-    opt.dataset.legacy = "1";
-    xepLoaiSel.appendChild(opt);
-  }
-  xepLoaiSel.value = record.xep_loai ?? "";
+  cbnvSetSelectValueWithLegacy("cbnv-f-xep-loai", record.xep_loai ?? "");
   // Mặc định "Hoàn thành" khi chưa có giá trị (user yêu cầu, giống Tuân thủ).
   document.getElementById("cbnv-f-xep-loai-muc-do").value = record.xep_loai_muc_do ?? "Hoàn thành";
-  document.getElementById("cbnv-f-ghi-chu").value = record.ghi_chu_de_xuat ?? "";
+  document.getElementById("cbnv-f-ghi-chu").value = record.ghi_chu_de_xuat || cbnvDefaultGhiChu(record);
   document.getElementById("cbnv-f-thai-san").checked = !!record.nghi_thai_san;
   document.getElementById("cbnv-f-khong-ki").checked = !!record.khong_ki;
   document.getElementById("cbnv-f-chu-y").value = record.chu_y ?? "";
   document.getElementById("cbnv-edit-dialog").showModal();
 }
+
+// Form Sửa: tick "Nghỉ thai sản" hoặc "Không KI" -> tự điền cột "Ghi chú, đề xuất của người quản lý trực tiếp với CBNV";
+// bỏ tick thì xoá nếu đang giữ nguyên câu mặc định.
+function syncCbnvFlagGhiChu() {
+  const thaiSan = document.getElementById("cbnv-f-thai-san")?.checked;
+  const khongKi = document.getElementById("cbnv-f-khong-ki")?.checked;
+  const ghiChuEl = document.getElementById("cbnv-f-ghi-chu");
+  if (!ghiChuEl) return;
+  if (thaiSan) {
+    ghiChuEl.value = CBNV_GHI_CHU_THAI_SAN;
+  } else if (khongKi) {
+    ghiChuEl.value = CBNV_GHI_CHU_KHONG_KI;
+  } else if (ghiChuEl.value === CBNV_GHI_CHU_THAI_SAN || ghiChuEl.value === CBNV_GHI_CHU_KHONG_KI) {
+    ghiChuEl.value = "";
+  }
+}
+document.getElementById("cbnv-f-thai-san")?.addEventListener("change", syncCbnvFlagGhiChu);
+document.getElementById("cbnv-f-khong-ki")?.addEventListener("change", syncCbnvFlagGhiChu);
+
+// Form Sửa: chọn Xếp loại Ki có bảng quy đổi (A/B/C/D) -> tự điền Điểm đánh giá + Xếp loại kết quả; K -> để trống
+// điểm, "Không đánh giá". Loại chưa có quy đổi (A+/E) giữ nguyên 2 ô để người sửa tự nhập.
+document.getElementById("cbnv-f-xep-loai")?.addEventListener("change", (e) => {
+  const v = e.target.value;
+  const diemEl = document.getElementById("cbnv-f-diem");
+  const kqEl = document.getElementById("cbnv-f-xep-loai-ket-qua");
+  if (v === "K") {
+    diemEl.value = "";
+    kqEl.value = "Không đánh giá";
+  } else if (CBNV_XEP_LOAI_DIEM[v] != null) {
+    const diem = CBNV_XEP_LOAI_DIEM[v];
+    diemEl.value = diem.toFixed(2);
+    kqEl.value = cbnvXepLoaiKetQuaFromDiem(diem);
+  }
+});
 
 document.getElementById("cbnv-edit-cancel-btn")?.addEventListener("click", () => {
   document.getElementById("cbnv-edit-dialog").close();
@@ -262,26 +445,18 @@ document.getElementById("cbnv-import-input")?.addEventListener("change", async (
 // nguyên hàm FE thay vì port sang backend). Hoạt động cho MỌI team của
 // phòng đang xem (deptParam()) ở tháng đang chọn.
 
-// Bảng quy đổi Xếp loại -> Điểm đánh giá (user chốt) — D/E CHƯA có giá trị
+// Bảng quy đổi Xếp loại -> Điểm đánh giá (user chốt) — E CHƯA có giá trị
 // (user sẽ bổ sung sau, để trống/null cho tới lúc đó); A+/K cũng chưa có
 // quy ước nên để trống luôn, không đoán.
-const CBNV_XEP_LOAI_DIEM = { A: 4.0, B: 3.4, C: 3.0 };
+const CBNV_XEP_LOAI_DIEM = { A: 4.0, B: 3.4, C: 3.0, D: 2.4 }; // D = 2.4 -> "Gần đạt yêu cầu"
 function cbnvDiemFromXepLoai(xepLoai) {
   return CBNV_XEP_LOAI_DIEM[xepLoai] ?? null;
 }
 
 // "Xếp loại kết quả thực hiện mục tiêu nhiệm vụ/công việc" — dropdown 6
-// mức, user gửi ảnh bảng quy đổi theo Điểm đánh giá (Đquý/năm): suy TIẾP từ
-// diem_danh_gia (đã quy đổi ở trên từ Xếp loại A/B/C) — không có điểm (D/E/
+// mức (đã khai báo tại CBNV_XEP_LOAI_KET_QUA_OPTIONS ở đầu file), suy TIẾP từ
+// diem_danh_gia (đã quy đổi ở trên từ Xếp loại A/B/C/D) — không có điểm (E/
 // K/A+ chưa quy đổi được ở bước trên) thì về "Không đánh giá".
-const CBNV_XEP_LOAI_KET_QUA_OPTIONS = [
-  "Vượt xa yêu cầu",
-  "Vượt yêu cầu",
-  "Đạt yêu cầu",
-  "Gần đạt yêu cầu",
-  "Không đạt yêu cầu",
-  "Không đánh giá",
-];
 function cbnvXepLoaiKetQuaFromDiem(diem) {
   if (diem == null) return "Không đánh giá";
   if (diem >= 4.5) return "Vượt xa yêu cầu";

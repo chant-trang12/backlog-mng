@@ -162,7 +162,7 @@ function replaceTokens(text: string, scalar: (code: string, sub?: string) => str
 }
 
 // Điền dữ liệu vào file mẫu. Mã không có dữ liệu -> thay bằng chuỗi rỗng.
-export async function fillPptx(buffer: Buffer, data: FillData, comments: SlideComment[] = []): Promise<Buffer> {
+export async function fillPptx(buffer: Buffer, data: FillData, comments: SlideComment[] = [], fit?: Map<string, Map<string, number>>): Promise<Buffer> {
   const zip = await JSZip.loadAsync(buffer);
   let imageCounter = 0;
   // Điền cả slide lẫn ghi chú thuyết trình (Notes).
@@ -240,6 +240,14 @@ export async function fillPptx(buffer: Buffer, data: FillData, comments: SlideCo
           : (d.rows ?? []).map((r) => `${r.ten}: ${r.thuc_hien || "—"}${r.don_vi ? " " + r.don_vi : ""} / KH ${r.ke_hoach || "—"}${r.ty_le ? ` (${r.ty_le})` : ""}`);
       if (lines.length === 0) return setParagraphText(p, replaceTokens(text, () => ""));
       return lines.map((line) => setParagraphRich(p, replaceTokens(text, (c, sub) => (c === code && !sub ? line : "")))).join("");
+    });
+
+    // 3) Co chữ cho vừa khung (tỉ lệ tính sẵn ở bản xem trước) -> <a:normAutofit fontScale>, giống "Shrink text on overflow".
+    const fm = fit?.get(s.name);
+    if (fm?.size) xml = xml.replace(SP_RE, (sp) => {
+      const id = sp.match(/<p:cNvPr\b[^>]*\bid="(\d+)"/)?.[1];
+      const sc = id ? fm.get(id) : undefined;
+      return sc ? applyFontScale(sp, sc) : sp;
     });
 
     zip.file(s.name, xml);
@@ -417,5 +425,20 @@ function setParagraphText(p: string, text: string): string {
       return setRunText(run, text);
     }
     return "";
+  });
+}
+
+// Đặt <a:normAutofit fontScale="…" lnSpcReduction="…"/> cho khung chữ (thay noAutofit/normAutofit cũ).
+function applyFontScale(sp: string, scale: number): string {
+  const fs = Math.round(scale * 100000);
+  const lnRed = scale < 0.85 ? ' lnSpcReduction="10000"' : "";
+  const auto = `<a:normAutofit fontScale="${fs}"${lnRed}/>`;
+  return sp.replace(/<a:bodyPr\b([^>]*?)(\/?)>([\s\S]*?<\/a:bodyPr>)?/, (m, attrs: string, selfClose: string, rest?: string) => {
+    if (selfClose === "/") return `<a:bodyPr${attrs}>${auto}</a:bodyPr>`;
+    const inner = (rest ?? "</a:bodyPr>").replace(/<a:(noAutofit|normAutofit|spAutoFit)\b[^>]*?(\/>|>[\s\S]*?<\/a:\1>)/g, "");
+    // Đúng thứ tự schema: prstTxWarp (nếu có) đứng trước phần autofit.
+    const body = inner.replace(/<\/a:bodyPr>$/, "");
+    const warp = body.match(/^\s*<a:prstTxWarp\b[\s\S]*?(?:\/>|<\/a:prstTxWarp>)/)?.[0] ?? "";
+    return `<a:bodyPr${attrs}>${warp}${auto}${body.slice(warp.length)}</a:bodyPr>`;
   });
 }

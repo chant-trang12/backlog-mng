@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { db } from "../db/database.js";
 import { assertDepartmentInScope, type DataScope } from "./scope.util.js";
 import { fillPptx, type FillData } from "./pptx.service.js";
-import { buildPreviewModel } from "./pptxPreview.service.js";
+import { buildPreviewModel, fitScalesOf } from "./pptxPreview.service.js";
 import { ReportError, getTemplateFile, type TemplateField } from "./reportTemplate.service.js";
 import { listReportComments } from "./reportComment.service.js";
 import { imageMetaByCode, imageRowsForExport } from "./reportImage.service.js";
@@ -427,7 +427,9 @@ export async function exportReport(id: number, byUser: string | null, scope: Dat
   const tplFile = await getTemplateFile(report.department_id, type);
   if (!tplFile) throw new ReportError("Chưa có file mẫu cho loại kỳ này.");
   const fields = await loadFields(tplFile.id);
-  const { data, missingRequired } = await buildFillData(id, report, fields);
+  const { data, rowIds, missingRequired } = await buildFillData(id, report, fields);
+  // Tỉ lệ co chữ vừa khung — cùng cách tính với bản xem trước, để file xuất trông như lúc xem trước.
+  const fit = fitScalesOf(await buildPreviewModel(Buffer.from(tplFile.file_data), data, { reportId: id, rowIds }));
   // Góp ý của báo cáo -> Comment của slide trong file xuất (kèm tên đầu mục + trạng thái).
   const labelByCode = new Map(fields.map((f) => [f.code, f.label]));
   const slideByCode = new Map(fields.map((f) => [f.code, f.slide_no]));
@@ -438,7 +440,7 @@ export async function exportReport(id: number, byUser: string | null, scope: Dat
       date: (c.created_at as unknown) instanceof Date ? (c.created_at as unknown as Date) : new Date(String(c.created_at).replace(" ", "T") + (String(c.created_at).includes("T") ? "" : "Z")),
       text: `${c.status === "resolved" ? "[Đã xử lý] " : ""}[${labelByCode.get(c.field_code) ?? c.field_code}] ${c.content}`,
     }));
-  const file = await fillPptx(Buffer.from(tplFile.file_data), data, comments);
+  const file = await fillPptx(Buffer.from(tplFile.file_data), data, comments, fit);
   const fileName = exportFileName(type, report.year, report.idx);
   const last = (await db("report_versions").where({ report_id: id }).max({ m: "version_no" }).first()) as any;
   const versionNo = Number(last?.m ?? 0) + 1;

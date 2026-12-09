@@ -107,3 +107,28 @@ describe("buildPreviewModel — ảnh bìa / nền", () => {
     expect(s.bg?.css).toMatch(/^linear-gradient\(180deg, #FF0000 0%, #0000FF 100%\)$/);
   });
 });
+
+describe("Co chữ vừa khung (nội dung dài)", () => {
+  it("nội dung dài -> khung được co chữ (scale < 1) và file xuất ghi đúng <a:normAutofit fontScale> cho khung đó", async () => {
+    const JSZip = (await import("jszip")).default;
+    const { fillPptx } = await import("../src/services/pptx.service.js");
+    const { fitScalesOf } = await import("../src/services/pptxPreview.service.js");
+    const tpl = await buildSamplePptx("quarter");
+    const long = Array.from({ length: 40 }, (_, i) => `Dòng nội dung đánh giá chi tiết số ${i + 1} khá dài để vượt quá chiều cao khung chữ trên slide`).join("\n");
+    const data: FillData = { danh_gia: { kind: "paragraph", text: long } };
+    const m = await buildPreviewModel(tpl, data, { reportId: 1, rowIds: new Map() });
+    const sh = m.slides.flatMap((s) => s.shapes).find((x) => x.codes?.includes("danh_gia"))!;
+    expect(sh.scale).toBeLessThan(1);
+    expect(sh.scale).toBeGreaterThanOrEqual(0.55);
+    expect(sh.overflow).toBe(true); // 40 dòng: co tối đa vẫn không vừa -> cảnh báo
+    const fit = fitScalesOf(m);
+    const out = await fillPptx(tpl, data, [], fit);
+    const zip = await JSZip.loadAsync(out);
+    const file = m.slides.find((s) => s.shapes.includes(sh))!.file!;
+    const xml = await zip.file(file)!.async("string");
+    expect(xml).toContain(`<a:normAutofit fontScale="${Math.round(sh.scale! * 100000)}"`);
+    // Nội dung ngắn -> không co.
+    const m2 = await buildPreviewModel(tpl, { danh_gia: { kind: "paragraph", text: "Ngắn" } }, { reportId: 1, rowIds: new Map() });
+    expect(m2.slides.flatMap((s) => s.shapes).find((x) => x.codes?.includes("danh_gia"))!.scale ?? 1).toBe(1);
+  });
+});

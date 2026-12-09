@@ -1,7 +1,7 @@
 import ExcelJS from "exceljs";
 import { listDepartments } from "./department.service.js";
 import { createCbnvXepLoaiRecords } from "./summaryPlan.service.js";
-import { normalizeHeader, parseFirstSheet, pickColumn } from "./workbook.util.js";
+import { addListValidation, normalizeHeader, parseFirstSheet, pickColumn } from "./workbook.util.js";
 import type { DataScope } from "./scope.util.js";
 import type { UpsertCbnvXepLoaiInput } from "../types/summaryPlan.js";
 
@@ -22,13 +22,18 @@ export const CBNV_XEP_LOAI_IMPORT_HEADERS = [
   "Xếp loại kết quả thực hiện mục tiêu nhiệm vụ/công việc",
   "Tuân thủ địa điểm làm việc",
   "Tuân thủ Nội quy lao động",
-  "Xếp loại",
+  "Xếp loại Ki",
   "Xếp loại mức độ hoàn thành nhiệm vụ/công việc",
   "Chú ý",
 ] as const;
 
-export const XEP_LOAI_OPTIONS = ["A+", "A", "B", "C", "D", "E"];
-export const TUAN_THU_OPTIONS = ["Tuân thủ", "Không tuân thủ"];
+export const XEP_LOAI_OPTIONS = ["A+", "A", "B", "C", "D", "K"];
+export const TUAN_THU_DIA_DIEM_OPTIONS = ["Tuân thủ", "Không tuân thủ"];
+export const TUAN_THU_NOI_QUY_OPTIONS = [
+  "Tuân thủ",
+  "Vi phạm nhưng chưa đến mức bị xử lý kỷ luật",
+  "Bị xử lý kỷ luật lao động",
+];
 // 6 mức "Xếp loại kết quả thực hiện mục tiêu nhiệm vụ/công việc" — khớp
 // ĐÚNG danh sách dropdown trên web (popup Sửa, 15-summary-plan.js) + bảng
 // quy đổi theo Điểm đánh giá user gửi ảnh.
@@ -56,7 +61,7 @@ const KEYS = {
   ],
   tuan_thu_dia_diem: ["tuan thu dia diem lam viec"],
   tuan_thu_noi_quy: ["tuan thu noi quy lao dong"],
-  xep_loai: ["xep loai"],
+  xep_loai: ["xep loai ki", "xep loai"], // tên cũ "Xếp loại" vẫn nhận (file mẫu cũ)
   xep_loai_muc_do: [
     "xep loai muc do hoan thanh nhiem vu/cong viec",
     "xep loai muc do hoan thanh nhiem vu cong viec",
@@ -183,8 +188,8 @@ async function buildCbnvTemplateWorkbook(departments: string[]): Promise<ExcelJS
   const dropdowns: { column: number; options: string[] }[] = [
     { column: 5, options: departments },
     { column: 8, options: [...XEP_LOAI_KET_QUA_OPTIONS] },
-    { column: 9, options: [...TUAN_THU_OPTIONS] },
-    { column: 10, options: [...TUAN_THU_OPTIONS] },
+    { column: 9, options: [...TUAN_THU_DIA_DIEM_OPTIONS] },
+    { column: 10, options: [...TUAN_THU_NOI_QUY_OPTIONS] },
     { column: 11, options: [...XEP_LOAI_OPTIONS] },
   ];
   const lookup = workbook.addWorksheet("Danh mục", { state: "hidden" });
@@ -196,14 +201,7 @@ async function buildCbnvTemplateWorkbook(departments: string[]): Promise<ExcelJS
       lookup.getCell(`${colLetter}${r + 1}`).value = opt;
     });
     const ref = `'Danh mục'!$${colLetter}$1:$${colLetter}$${d.options.length}`;
-    for (let r = headerRow + 1; r <= headerRow + VALID_ROWS; r++) {
-      sheet.getCell(r, d.column).dataValidation = {
-        type: "list",
-        allowBlank: true,
-        showErrorMessage: false,
-        formulae: [ref],
-      };
-    }
+    addListValidation(sheet, d.column, headerRow + 1, headerRow + VALID_ROWS, ref);
   });
 
   return workbook.xlsx.writeBuffer();
@@ -220,7 +218,10 @@ export async function importCbnvXepLoaiFromWorkbook(
   fallbackDepartmentId: number | null,
   scope: DataScope,
 ): Promise<ImportCbnvXepLoaiResult> {
-  const { headers, rows } = await parseFirstSheet(buffer);
+  // File xuất mẫu Phụ lục 04A có phần tổng hợp ở đầu (hàng 1-16), bảng chi tiết mới bắt đầu từ hàng 17-18.
+  const { headers, rows } = await parseFirstSheet(buffer, {
+    headerMatch: (vals) => vals.some((v) => KEYS.ho_va_ten.includes(normalizeHeader(v))),
+  });
   const result: ImportCbnvXepLoaiResult = { imported: 0, skipped: [] };
   if (headers.length === 0) {
     throw new Error("File không đọc được dữ liệu — kiểm tra lại định dạng .xlsx.");
@@ -236,12 +237,21 @@ export async function importCbnvXepLoaiFromWorkbook(
   const byDepartment = new Map<number, UpsertCbnvXepLoaiInput[]>();
   const val = (row: Record<string, string>, header?: string) => (header ? (row[header] ?? "").trim() : "");
 
-  rows.forEach((row, idx) => {
+  for (let idx = 0; idx < rows.length; idx++) {
+    const row = rows[idx];
     const rowNo = idx + 2;
     const hoVaTen = val(row, col("ho_va_ten"));
+    const maNvNorm = normalizeHeader(val(row, col("ma_nhan_vien")));
+    // Dừng khi gặp bảng chú giải thang điểm ở cuối file Xuất Excel Phụ lục 04A
+    if (
+      maNvNorm.includes("dquy/nam") ||
+      normalizeHeader(hoVaTen) === "xep loai ket qua thuc hien muc tieu nhiem vu/cong viec"
+    ) {
+      break;
+    }
     if (!hoVaTen) {
       result.skipped.push({ row: rowNo, label: "", reason: 'Trống "Họ và Tên" — bỏ qua dòng này' });
-      return;
+      continue;
     }
 
     const phongBan = val(row, col("phong_ban"));
@@ -250,17 +260,17 @@ export async function importCbnvXepLoaiFromWorkbook(
       const matched = deptByKey.get(normalizeHeader(phongBan));
       if (!matched) {
         result.skipped.push({ row: rowNo, label: hoVaTen, reason: `Không tìm thấy "Phòng ban: ${phongBan}" trong danh mục phòng ban` });
-        return;
+        continue;
       }
       departmentId = matched;
     }
     if (departmentId == null) {
       result.skipped.push({ row: rowNo, label: hoVaTen, reason: 'Thiếu cột "Phòng ban" và chưa chọn phòng đang xem để mặc định theo' });
-      return;
+      continue;
     }
     if (!scope.all && scope.departmentId !== departmentId) {
       result.skipped.push({ row: rowNo, label: hoVaTen, reason: "Phòng ban trong dòng này nằm ngoài phạm vi của bạn" });
-      return;
+      continue;
     }
 
     const diemRaw = val(row, col("diem_danh_gia")).replace(",", ".");
@@ -282,16 +292,23 @@ export async function importCbnvXepLoaiFromWorkbook(
       ghi_chu_de_xuat: val(row, col("ghi_chu_de_xuat")) || null,
       chu_y: val(row, col("chu_y")) || null,
     };
-    // File xuất ra ghi "Nghỉ thai sản" vào các cột điểm/xếp loại và "Không KI" vào cột Điểm đánh giá:
+    // File xuất ra ghi "Nghỉ thai sản" ở các cột tuân thủ/mức độ (hoặc Điểm đánh giá ở file cũ) và "Không KI" ở Điểm đánh giá:
     // nhập lại thì chuyển về tick tương ứng (giá trị rỗng), không lưu chữ đó thành dữ liệu.
     const norm = (v: string) => normalizeHeader(v);
-    if (norm(val(row, col("diem_danh_gia"))) === "nghi thai san") {
+    const isNghiThaiSan = [
+      val(row, col("diem_danh_gia")),
+      val(row, col("tuan_thu_dia_diem")),
+      val(row, col("tuan_thu_noi_quy")),
+      val(row, col("xep_loai_muc_do")),
+    ].some((v) => norm(v) === "nghi thai san");
+    if (isNghiThaiSan) {
       entry.nghi_thai_san = true;
       entry.xep_loai_ket_qua = null;
       entry.tuan_thu_dia_diem = null;
       entry.tuan_thu_noi_quy = null;
       entry.xep_loai_muc_do = null;
       entry.diem_danh_gia = null;
+      if (norm(val(row, col("xep_loai"))) === "k") entry.xep_loai = null;
     } else if (norm(val(row, col("diem_danh_gia"))) === "khong ki") {
       entry.khong_ki = true;
       entry.diem_danh_gia = null;
@@ -299,7 +316,7 @@ export async function importCbnvXepLoaiFromWorkbook(
     }
     if (!byDepartment.has(departmentId)) byDepartment.set(departmentId, []);
     byDepartment.get(departmentId)!.push(entry);
-  });
+  }
 
   for (const [departmentId, entries] of byDepartment) {
     const count = await createCbnvXepLoaiRecords(periodId, departmentId, entries, scope);

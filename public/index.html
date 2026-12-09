@@ -2426,10 +2426,10 @@
                     </tr>
                     <tr>
                       <th style="width:90px">Điểm đánh giá</th>
-                      <th style="min-width:160px">Xếp loại kết quả thực hiện mục tiêu nhiệm vụ/công việc</th>
-                      <th style="min-width:120px">Tuân thủ địa điểm làm việc</th>
-                      <th style="min-width:120px">Tuân thủ Nội quy lao động</th>
-                      <th style="width:160px">Xếp loại</th>
+                      <th style="min-width:175px">Xếp loại kết quả thực hiện mục tiêu nhiệm vụ/công việc</th>
+                      <th style="min-width:140px">Tuân thủ địa điểm làm việc</th>
+                      <th style="min-width:220px">Tuân thủ Nội quy lao động</th>
+                      <th style="width:95px">Xếp loại Ki</th>
                       <th style="min-width:160px">Xếp loại mức độ hoàn thành nhiệm vụ/công việc</th>
                     </tr>
                   </thead>
@@ -2893,11 +2893,12 @@
               <select id="cbnv-f-tuan-thu-noi-quy">
                 <option value="">—</option>
                 <option value="Tuân thủ">Tuân thủ</option>
-                <option value="Không tuân thủ">Không tuân thủ</option>
+                <option value="Vi phạm nhưng chưa đến mức bị xử lý kỷ luật">Vi phạm nhưng chưa đến mức bị xử lý kỷ luật</option>
+                <option value="Bị xử lý kỷ luật lao động">Bị xử lý kỷ luật lao động</option>
               </select>
             </div>
             <div class="field-row">
-              <label for="cbnv-f-xep-loai">Xếp loại</label>
+              <label for="cbnv-f-xep-loai">Xếp loại Ki</label>
               <select id="cbnv-f-xep-loai">
                 <option value="">—</option>
                 <option value="A+">A+</option>
@@ -2905,7 +2906,6 @@
                 <option value="B">B</option>
                 <option value="C">C</option>
                 <option value="D">D</option>
-                <option value="E">E</option>
                 <option value="K">K</option>
               </select>
             </div>
@@ -2916,8 +2916,8 @@
             <div class="field-row">
               <label>Tình trạng đặc biệt</label>
               <div class="cbnv-flags">
-                <label class="cbnv-flag-opt"><input type="checkbox" id="cbnv-f-thai-san" /> <span><b>Nghỉ thai sản</b><small>Điểm, xếp loại kết quả, tuân thủ địa điểm, tuân thủ nội quy, mức độ hoàn thành hiển thị "Nghỉ thai sản".</small></span></label>
-                <label class="cbnv-flag-opt"><input type="checkbox" id="cbnv-f-khong-ki" /> <span><b>Không KI</b><small>Cột Điểm đánh giá hiển thị "Không KI"; cột Xếp loại kết quả thực hiện mục tiêu nhiệm vụ/công việc hiển thị "Đạt yêu cầu".</small></span></label>
+                <label class="cbnv-flag-opt"><input type="checkbox" id="cbnv-f-thai-san" /> <span><b>Nghỉ thai sản</b><small>Điểm đánh giá để trống; Xếp loại kết quả hiển thị "Không đánh giá"; Tuân thủ địa điểm &amp; Nội quy hiển thị "Tuân thủ"; Xếp loại Ki hiển thị "K"; Mức độ hoàn thành hiển thị "Hoàn thành"; Ghi chú, đề xuất tự điền lý do nghỉ thai sản.</small></span></label>
+                <label class="cbnv-flag-opt"><input type="checkbox" id="cbnv-f-khong-ki" /> <span><b>Không KI</b><small>Như xếp loại K: cột Điểm đánh giá để trống; cột Xếp loại kết quả thực hiện mục tiêu nhiệm vụ/công việc hiển thị "Không đánh giá"; cột Xếp loại Ki hiển thị "K"; Ghi chú, đề xuất tự điền lý do chưa hết thời gian thử việc.</small></span></label>
               </div>
             </div>
             <div class="field-row">
