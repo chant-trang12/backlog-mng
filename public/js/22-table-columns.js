@@ -186,11 +186,18 @@
   // ---- Chế độ cột Thao tác ----
   function applyActionsMode(table) {
     if (!hasActions(table) || table.classList.contains("wk-table") || table.closest("dialog")) return;
+    // Chỉ áp chế độ Thao tác (thu 0px kiểu Gmail / Ghim) cho bảng trong
+    // ALLOWLIST. Các bảng ngoài danh sách (Làm thêm giờ, Tổng hợp làm thêm
+    // giờ, KQ xếp loại CBNV, GNV... có tiêu đề 2 tầng + rule font-size
+    // theo #id riêng) bị rule #id đánh bại rule ẩn chữ -> cột co thành dải
+    // hỏng, chữ "Thao tác" lòi ra ngoài khung (user phản hồi ở 4 tab Kế hoạch
+    // tổng hợp) -> hiển thị cột Thao tác như cột thường.
+    if (!ALLOWLIST.includes(table.id)) return;
     const row = headerRow(table);
-    const lastIsActions = ALLOWLIST.includes(table.id) && row?.dataset.tcInit
+    const lastIsActions = row?.dataset.tcInit
       ? row.lastElementChild?.dataset.tcKey === "actions"
       : true;
-    const pin = ALLOWLIST.includes(table.id) && (loadPrefs(table.id).pin ?? table.id === "task-table");
+    const pin = loadPrefs(table.id).pin ?? table.id === "task-table";
     table.classList.toggle("tc-actions-pin", lastIsActions && pin);
     table.classList.toggle("tc-actions-hover", lastIsActions && !pin);
   }
