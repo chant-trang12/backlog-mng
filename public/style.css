@@ -4555,3 +4555,30 @@ button.sys-btn-del[hidden] { display: none; }
 .pv-field i.over { background: #ffe1e6; color: #d1003a; }
 /* Đoạn văn giữ đúng chiều cao tự nhiên (không bị flex ép co làm các dòng chồng lên nhau). */
 .pv-text > .pv-p { flex-shrink: 0; }
+
+/* ---- Báo cáo PowerPoint: đầu mục "Nội dung hỗn hợp" (đoạn văn + danh sách + bảng tự do) ---- */
+.pxm-block { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; background: var(--card-bg); }
+.pxm-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.pxm-type { font-size: 0.75rem; font-weight: 700; padding: 2px 10px; border-radius: 999px; }
+.pxm-type.pxm-text { background: #e6f0ff; color: #1d4ea3; }
+.pxm-type.pxm-list { background: #ffdfc0; color: #92400e; }
+.pxm-type.pxm-table { background: #d7f0ee; color: #0e6e64; }
+.pxm-head select { width: auto; max-width: 200px; padding: 2px 8px; font-size: 0.82rem; }
+.pxm-tools { margin-left: auto; display: flex; gap: 2px; }
+.pxm-block textarea { width: 100%; box-sizing: border-box; }
+.pxm-tblwrap { overflow-x: auto; }
+.pxm-tbl { border-collapse: collapse; width: 100%; }
+.pxm-tbl td, .pxm-tbl th { border: 1px solid var(--border); padding: 0; min-width: 90px; }
+.pxm-tbl td.pxm-rh { min-width: 0; width: 28px; text-align: center; border: 0; }
+.pxm-tbl input { width: 100%; box-sizing: border-box; border: 0; border-radius: 0; padding: 5px 7px; background: transparent; }
+.pxm-tbl input:focus { outline: 2px solid #93c5fd; outline-offset: -2px; }
+.pxm-colhead input { font-weight: 700; text-align: center; background: #f4f6f8; }
+.pxm-grp input { font-weight: 700; text-align: center; background: #eef4fb; font-style: italic; }
+.pxm-th { display: flex; align-items: center; }
+.pxm-total input { font-weight: 700; }
+.pxm-tblfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 6px; font-size: 0.85rem; }
+.pxm-tblfoot label { display: inline-flex; align-items: center; gap: 4px; margin: 0; }
+.pxm-add { display: inline-flex; gap: 14px; }
+ul.pxm-nomark { list-style: none; padding-left: 4px; }
+/* Nội dung hỗn hợp: không bao giờ cắt chữ trong bản xem trước, kể cả khi báo tràn khung */
+.pv-text-shape[data-mix] .pv-text, .pv-text-shape[data-mix].pv-overflow .pv-text { overflow: visible; height: auto; }

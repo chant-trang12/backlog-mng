@@ -1,4 +1,5 @@
 import { fitScale, type FitPara } from "./pptxFit.js";
+import { layoutMixed, type MixedLayout, type MRun } from "./pptxMixed.js";
 import JSZip from "jszip";
 import type { FillData } from "./pptx.service.js";
 
@@ -123,9 +124,10 @@ function gradCss(gf: XNode, theme: Theme): string | undefined {
 // ---------------------------------------------------------------- Mô hình trả về
 export interface PRun { t: string; b?: boolean; i?: boolean; u?: boolean; sz?: number; color?: string; spc?: number } // spc: giãn chữ (pt)
 export interface PPara { runs: PRun[]; align?: string; bullet?: string; marL?: number; indent?: number; sz?: number; code?: string; line?: number }
-export interface PCell { paras: PPara[]; fill?: string; span?: number; vmerge?: boolean; code?: string; row?: string; sub?: string; edit?: boolean; anchor?: string }
+export interface PCell { paras: PPara[]; fill?: string; span?: number; rowspan?: number; vmerge?: boolean; code?: string; row?: string; sub?: string; edit?: boolean; anchor?: string }
 export interface PShape {
   t: "text" | "table" | "image" | "imagebox" | "line";
+  mix?: number; // phần của "Nội dung hỗn hợp": = đáy vùng {{mã}} (EMU) — bản xem trước xếp lại các phần nối tiếp, không chồng nhau
   flipV?: boolean; // đường thẳng chạy từ dưới lên
   crop?: [number, number, number, number]; // ảnh cắt xén (a:srcRect) l,t,r,b dạng tỉ lệ 0..1
   x: number; y: number; w: number; h: number; rot?: number;
@@ -141,7 +143,7 @@ export interface PShape {
   src?: string; code?: string; caption?: string; has_image?: boolean; url?: string;
   deco?: boolean; // hình trang trí từ layout/master
 }
-export interface PSlide { no: number; file?: string; bg?: { color?: string; image?: string; css?: string }; shapes: PShape[]; notes?: PPara[] } // notes: ghi chú thuyết trình (khung Notes dưới slide)
+export interface PSlide { no: number; file?: string; mixed?: { spid: string; layout: MixedLayout }[]; bg?: { color?: string; image?: string; css?: string }; shapes: PShape[]; notes?: PPara[] } // notes: ghi chú thuyết trình (khung Notes dưới slide)
 export interface PreviewModel { slide_w: number; slide_h: number; slides: PSlide[]; media: Record<string, string> } // media: khoá -> data URI (ảnh nền/ảnh trong mẫu, dùng chung nhiều slide)
 
 const TOKEN_RE = /\{\{\s*([\p{L}\p{N}_]+)(?:\.([\p{L}\p{N}_]+))?\s*\}\}/gu;
@@ -158,6 +160,7 @@ interface Ctx {
   rowIds: Map<string, string[]>;
   mediaCache: Map<string, string | null>;
   media: Record<string, string>;
+  mixed?: { spid: string; layout: MixedLayout }[]; // Nội dung hỗn hợp dàn trang trên slide đang dựng (file xuất dùng lại)
 }
 
 async function relsOf(zip: JSZip, partPath: string): Promise<Map<string, { type: string; target: string }>> {
@@ -361,6 +364,20 @@ async function renderTree(tree: XNode, ctx: Ctx, rels: Map<string, { type: strin
       // Khung chữ chứa mã ảnh -> ô ảnh báo cáo.
       const allText = paras.map((p) => runsText(buildRuns(p, inh, 0, ctx.theme))).join("\n");
       const imgTok = [...allText.matchAll(TOKEN_RE)].filter((m) => !m[2]).map((m) => nfc(m[1])).find((c) => ctx.data[c]?.kind === "image");
+      // Khung chữ chứa mã "Nội dung hỗn hợp" -> dàn các khối (chữ + bảng) trong vùng của khung.
+      const mixTok = [...allText.matchAll(TOKEN_RE)].filter((m) => !m[2]).map((m) => nfc(m[1])).find((c) => ctx.data[c]?.kind === "mixed");
+      if (mixTok && !decoOnly) {
+        const bpm = kid(tx, "a:bodyPr");
+        const ins = [num(bpm?.a.lIns, 91440), num(bpm?.a.tIns, 45720), num(bpm?.a.rIns, 91440), num(bpm?.a.bIns, 45720)];
+        const tplRuns = paras.flatMap((p) => buildRuns(p, { ...inh, lst: [kid(tx, "a:lstStyle")!, ...inh.lst].filter(Boolean) }, num(kid(p, "a:pPr")?.a.lvl), ctx.theme));
+        const baseSz = Math.max(...tplRuns.map((r) => r.sz ?? 0), 0) || 18;
+        const color = tplRuns.find((r) => r.color)?.color;
+        const layout = layoutMixed(mixTok, ctx.data[mixTok].blocks ?? [], { x: xf.x + ins[0], y: xf.y + ins[1], w: xf.w - ins[0] - ins[2], h: xf.h - ins[1] - ins[3] }, baseSz);
+        const spid = kid(kid(el, "p:nvSpPr"), "p:cNvPr")?.a.id ?? "";
+        ctx.mixed?.push({ spid, layout });
+        out.push(...mixedPreviewShapes(layout, color, base));
+        continue;
+      }
       if (imgTok) {
         const im = ctx.data[imgTok].image;
         out.push({ ...base, t: "imagebox", code: imgTok, has_image: !!im, caption: im?.caption ?? "", url: im ? `/api/reports/${ctx.reportId}/images/${encodeURIComponent(imgTok)}` : undefined, codes: [imgTok] });
@@ -501,7 +518,7 @@ export async function buildPreviewModel(template: Buffer, data: FillData, opts: 
     const themePath = [...masterRels.values()].find((r: { type: string }) => r.type === "theme")?.target;
     if (themePath && !themeCache.has(themePath)) themeCache.set(themePath, themeColors(await zip.file(themePath)?.async("string")));
     const theme = (themePath && themeCache.get(themePath)) || {};
-    const sctx: Ctx = { ...ctx, theme };
+    const sctx: Ctx = { ...ctx, theme, mixed: [] };
 
     // Màu/ảnh nền: slide -> layout -> master. Hỗ trợ màu đặc, chuyển màu, ảnh và tham chiếu kiểu nền của theme (p:bgRef).
     const themeRaw = themePath ? await zip.file(themePath)?.async("string") : undefined;
@@ -581,7 +598,7 @@ export async function buildPreviewModel(template: Buffer, data: FillData, opts: 
         if (paras.some((p) => p.runs.some((r) => r.t.trim()) || p.code)) notes = paras;
       }
     }
-    model.slides.push({ no, file: name, bg, shapes, notes });
+    model.slides.push({ no, file: name, bg, shapes, notes, ...(sctx.mixed?.length ? { mixed: sctx.mixed } : {}) });
   }
   return model;
 }
@@ -594,6 +611,43 @@ export function fitScalesOf(model: PreviewModel): Map<string, Map<string, number
     const m = new Map<string, number>();
     for (const sh of s.shapes) if (sh.t === "text" && sh.spid && !sh.deco && sh.scale !== undefined && sh.scale < 1) m.set(sh.spid, sh.scale);
     if (m.size) out.set(s.file, m);
+  }
+  return out;
+}
+
+// Bản xem trước của "Nội dung hỗn hợp": mỗi khối thành 1 khung chữ hoặc 1 bảng, cùng vị trí/cỡ chữ với file xuất.
+function mixedPreviewShapes(L: MixedLayout, color: string | undefined, base: PShape): PShape[] {
+  const sz = L.sz * L.scale;
+  const runs = (rs: MRun[], szPt: number, bold = false) => rs.map((r) => ({ t: r.t, b: bold || r.b || undefined, sz: szPt, color }));
+  const end = base.y + base.h;
+  const out: PShape[] = L.parts.map((p): PShape => {
+    if (p.type === "text") {
+      return {
+        t: "text", x: p.x, y: p.y, w: p.w, h: p.h, anchor: "t", insets: [0, 0, 0, 0], codes: [L.code], mix: end,
+        paras: p.paras.map((q) => ({ runs: runs(q.runs, sz), bullet: q.num ? `${q.num}.` : q.bullet, marL: q.num || q.bullet ? p.indent : undefined, indent: q.num || q.bullet ? -p.indent : undefined, code: L.code })),
+      };
+    }
+    const tsz = sz * 0.92;
+    return {
+      t: "table", x: p.x, y: p.y, w: p.w, h: p.h, cols: p.cols, codes: [L.code], mix: end,
+      rows: p.rows.map((r) => ({
+        h: r.h,
+        cells: r.cells.map((c) => ({ paras: [{ runs: runs(c.runs, tsz, !!c.bold), align: "ctr" }], span: c.span, rowspan: c.rowSpan, vmerge: c.vMerge || c.hMerge || undefined, anchor: "ctr", code: L.code })),
+      })),
+    };
+  });
+  // Co tối đa vẫn tràn: đánh dấu khung đầu tiên để bản xem trước cảnh báo "Tràn khung".
+  if (L.overflow && out[0]) out[0].overflow = true;
+  if (!out.length) out.push({ ...base, t: "text", codes: [L.code], paras: [{ runs: [{ t: "" }], code: L.code }] });
+  return out;
+}
+
+// Dàn trang "Nội dung hỗn hợp" của từng khung (theo file slide + cNvPr id) — file xuất sinh đúng các khung chữ/bảng này.
+export function mixedLayoutsOf(model: PreviewModel): Map<string, Map<string, MixedLayout>> {
+  const out = new Map<string, Map<string, MixedLayout>>();
+  for (const s of model.slides) {
+    if (!s.file || !s.mixed?.length) continue;
+    out.set(s.file, new Map(s.mixed.map((m) => [m.spid, m.layout])));
   }
   return out;
 }

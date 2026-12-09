@@ -17,13 +17,14 @@ const PPTX_SOURCES = {
   prior_year: "So sánh cùng kỳ năm trước",
   auto: "Tự động",
 };
-const PPTX_KINDS = { auto: "Tự điền kỳ", table: "Bảng chỉ tiêu", list: "Danh sách", paragraph: "Đoạn văn", image: "Hình ảnh" };
+const PPTX_KINDS = { auto: "Tự điền kỳ", table: "Bảng chỉ tiêu", list: "Danh sách", paragraph: "Đoạn văn", image: "Hình ảnh", mixed: "Nội dung hỗn hợp" };
 const PPTX_SOURCES_BY_KIND = {
   auto: ["auto"],
   table: ["manual", "sum", "last", "prior_year"],
   list: ["manual", "suggest", "last"],
   paragraph: ["manual", "last"],
   image: ["manual"],
+  mixed: ["manual", "last"],
 };
 const PPTX_MAX_LINES = 8; // số dòng vừa 1 slide (cảnh báo khi vượt)
 const ROMAN = ["", "I", "II", "III", "IV"];
@@ -332,6 +333,11 @@ function pxSummary(f) {
   if (f.kind === "list") return `${(c.items ?? []).filter((i) => i.text && i.selected !== false).length} dòng`;
   if (f.kind === "image") return c.has_image ? (c.file_name || "đã có ảnh") : "chưa có ảnh";
   if (f.kind === "paragraph") { const t = (c.text ?? "").trim().replace(/\s+/g, " "); return t ? (t.length > 60 ? t.slice(0, 60) + "…" : t) : "chưa nhập"; }
+  if (f.kind === "mixed") {
+    const bs = c.blocks ?? [];
+    const n = (t) => bs.filter((b) => b.type === t).length;
+    return bs.length ? [n("text") && `${n("text")} đoạn văn`, n("list") && `${n("list")} danh sách`, n("table") && `${n("table")} bảng`].filter(Boolean).join(", ") : "chưa nhập";
+  }
   return "tự động";
 }
 // ---- Góp ý theo đầu mục ----
@@ -494,6 +500,7 @@ function renderPptxBody(f) {
   if (f.kind === "auto") return `<p class="muted" style="margin:6px 0">Tự điền: <b>${pxEsc(pptx.report.label)}</b></p>`;
   if (f.kind === "image") return renderPptxImageBody(f);
   if (f.kind === "paragraph") return `<textarea class="pptx-para" data-code="${f.code}" rows="4" placeholder="Nhập nội dung đoạn văn...">${pxEsc(c.text ?? "")}</textarea>`;
+  if (f.kind === "mixed") return renderPptxMixedBody(f);
   if (f.kind === "table") {
     const rows = c.rows ?? [];
     return `<table class="pptx-table"><thead><tr><th>Chỉ tiêu</th><th>Đơn vị</th><th class="r">Kế hoạch</th><th class="r">Thực hiện</th><th class="r">% kế hoạch (tự tính)</th><th></th></tr></thead><tbody>
@@ -558,6 +565,7 @@ function renderPptxPreview() {
   if (f.kind === "auto") body = `<p>${pxEsc(rep.label)}</p>`;
   else if (f.kind === "image") body = f.content.has_image ? `<img class="pptx-prev-img" src="/api/reports/${rep.id}/images/${encodeURIComponent(f.code)}?v=${encodeURIComponent(f.content.updated_at ?? "")}" alt="" />${f.content.caption ? `<div class="muted" style="text-align:center;font-size:.72rem">${pxEsc(f.content.caption)}</div>` : ""}` : '<i class="muted">Chưa có ảnh</i>';
   else if (f.kind === "paragraph") body = `<p>${pxEsc(f.content.text ?? "").replace(/\n/g, "<br/>") || '<i class="muted">Chưa có nội dung</i>'}</p>`;
+  else if (f.kind === "mixed") body = pxMixedMiniPreview(f.content);
   else if (f.kind === "list") {
     const items = (f.content.items ?? []).filter((i) => i.text && i.selected !== false);
     body = items.length ? `<ul>${items.map((i) => `<li>${pxRich(i.text)}</li>`).join("")}</ul>` : '<i class="muted">Chưa có nội dung</i>';
@@ -599,7 +607,7 @@ function refreshPptxHeader() {
 function recomputeFilled(f) {
   const c = f.content;
   if (f.kind === "image") { f.filled = !!c.has_image; return; }
-  f.filled = f.kind === "table" ? (c.rows ?? []).some((r) => r.ten) : f.kind === "list" ? (c.items ?? []).some((i) => i.text && i.selected !== false) : f.kind === "paragraph" ? !!(c.text ?? "").trim() : true;
+  f.filled = f.kind === "table" ? (c.rows ?? []).some((r) => r.ten) : f.kind === "list" ? (c.items ?? []).some((i) => i.text && i.selected !== false) : f.kind === "paragraph" ? !!(c.text ?? "").trim() : f.kind === "mixed" ? pxMixedFilled(c) : true;
 }
 function renderPptxSection(code) {
   const i = pptx.report.fields.findIndex((f) => f.code === code);
@@ -718,6 +726,7 @@ function bindPptxReport() {
   });
   root.querySelector(".pptx-main").addEventListener("click", onPptxMainClick);
   root.querySelector(".pptx-main").addEventListener("input", onPptxMainInput);
+  root.querySelector(".pptx-main").addEventListener("paste", onPptxMixedPaste);
   root.querySelector(".pptx-main").addEventListener("keydown", onPptxMainKey);
   root.querySelector(".pptx-main").addEventListener("change", onPptxMainChange);
   bindPptxDrag(root.querySelector(".pptx-main"));
@@ -784,7 +793,7 @@ function bindPptxReport() {
 const pxFold = (v) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
 function pxSearchText(f) {
   const c = f.content ?? {};
-  const body = f.kind === "table" ? (c.rows ?? []).map((r) => `${r.ten} ${r.don_vi} ${r.ke_hoach ?? ""} ${r.thuc_hien ?? ""}`).join(" ") : f.kind === "list" ? (c.items ?? []).map((i) => i.text).join(" ") : f.kind === "paragraph" ? c.text ?? "" : f.kind === "image" ? `${c.file_name ?? ""} ${c.caption ?? ""}` : pptx.report.label;
+  const body = f.kind === "mixed" ? (c.blocks ?? []).map((b) => (b.type === "table" ? [...(b.groups ?? []), ...(b.columns ?? []), ...(b.rows ?? []).flat()].join(" ") : b.text ?? "")).join(" ") : f.kind === "table" ? (c.rows ?? []).map((r) => `${r.ten} ${r.don_vi} ${r.ke_hoach ?? ""} ${r.thuc_hien ?? ""}`).join(" ") : f.kind === "list" ? (c.items ?? []).map((i) => i.text).join(" ") : f.kind === "paragraph" ? c.text ?? "" : f.kind === "image" ? `${c.file_name ?? ""} ${c.caption ?? ""}` : pptx.report.label;
   return pxFold(`${f.label} ${f.code} ${body}`);
 }
 // Hiện/ẩn đầu mục: đang TÌM KIẾM thì lọc theo từ khoá trên mọi slide; không thì chỉ hiện slide đang chọn (hoặc tất cả).
@@ -909,6 +918,7 @@ function onPptxMainInput(e) {
     }, 600);
     return;
   }
+  if (e.target.dataset.mx) return onPptxMixedInput(f, e.target);
   if (e.target.matches(".pptx-para")) {
     f.content.text = e.target.value;
     recomputeFilled(f);
@@ -1004,6 +1014,7 @@ async function onPptxMainClick(e) {
   // Báo cáo được chia sẻ: chỉ được góp ý (thêm/xóa góp ý của mình), không sửa nội dung.
   if ((pptx.scope === "shared" || pptx.report.access === "shared") && act !== "cm-add" && act !== "cm-del") return;
   if (act.startsWith("cm-")) return onPptxCommentAction(code, act, id, sec);
+  if (act.startsWith("mx-")) return onPptxMixedAct(f, btn);
   if (act === "img-pick") {
     pptx.imgTarget = code;
     pptxImageInput().click();
@@ -1395,3 +1406,148 @@ px("pptx-share-dialog")?.addEventListener("click", async (e) => {
     showToast(err.message);
   }
 });
+
+
+// ================================================================= Nội dung hỗn hợp (đoạn văn + danh sách + bảng tự do)
+const PXM_TYPES = { text: "Đoạn văn", list: "Danh sách", table: "Bảng" };
+const PXM_STYLES = { bullet: "• Chấm tròn", check: "✓ Dấu tích", dash: "- Gạch đầu dòng", number: "1. Đánh số" };
+function pxMixedFilled(c) {
+  return (c.blocks ?? []).some((b) => (b.type === "table" ? (b.rows ?? []).some((r) => r.some((x) => String(x ?? "").trim())) : !!String(b.text ?? "").trim()));
+}
+function pxMixedMiniPreview(c) {
+  const bs = c.blocks ?? [];
+  if (!bs.length) return '<i class="muted">Chưa có nội dung</i>';
+  return bs
+    .map((b) => {
+      if (b.type === "text") return `<p>${pxRich(b.text ?? "").replace(/\n/g, "<br/>")}</p>`;
+      if (b.type === "list") {
+        const lines = String(b.text ?? "").split("\n").filter((l) => l.trim());
+        const mark = { check: "✓ ", dash: "- " }[b.style] ?? "";
+        return b.style === "number" ? `<ol>${lines.map((l) => `<li>${pxRich(l)}</li>`).join("")}</ol>` : `<ul class="${mark ? "pxm-nomark" : ""}">${lines.map((l) => `<li>${mark}${pxRich(l)}</li>`).join("")}</ul>`;
+      }
+      const head = `${b.groups ? `<tr>${(b.columns ?? []).map((_, i) => `<th>${pxEsc(b.groups[i] ?? "")}</th>`).join("")}</tr>` : ""}<tr>${(b.columns ?? []).map((h) => `<th>${pxRich(h)}</th>`).join("")}</tr>`;
+      const body = (b.rows ?? []).map((r, ri) => `<tr${b.total && ri === b.rows.length - 1 ? ' style="font-weight:700"' : ""}>${r.map((x) => `<td>${pxRich(x)}</td>`).join("")}</tr>`).join("");
+      return `<table class="pptx-mini">${head}${body}</table>`;
+    })
+    .join("");
+}
+function renderPptxMixedBody(f) {
+  const bs = f.content.blocks ?? (f.content.blocks = []);
+  const blocks = bs
+    .map((b, i) => {
+      let inner = "";
+      if (b.type === "text") inner = `<textarea data-mx="text" rows="3" placeholder="Nhập đoạn văn… (dùng **chữ đậm** để in đậm)">${pxEsc(b.text ?? "")}</textarea>`;
+      else if (b.type === "list") inner = `<textarea data-mx="text" rows="3" placeholder="Mỗi dòng là một mục">${pxEsc(b.text ?? "")}</textarea>`;
+      else {
+        const cols = b.columns ?? [];
+        const grp = b.groups ? `<tr class="pxm-grp"><td class="pxm-rh muted" title="Tiêu đề tầng trên">Nhóm</td>${cols.map((_, ci) => `<td><input data-mx="grp" data-ci="${ci}" value="${pxEsc(b.groups[ci] ?? "")}" placeholder="(không nhóm)" /></td>`).join("")}</tr>` : "";
+        const head = `<tr class="pxm-colhead"><td class="pxm-rh"></td>${cols.map((h, ci) => `<th><div class="pxm-th"><input data-mx="col" data-ci="${ci}" value="${pxEsc(h)}" placeholder="Tên cột" />${cols.length > 1 ? `<button type="button" class="pptx-icon write-action" data-act="mx-delcol" data-ci="${ci}" title="Xoá cột">×</button>` : ""}</div></th>`).join("")}</tr>`;
+        const rows = (b.rows ?? []).map((r, ri) => `<tr${b.total && ri === b.rows.length - 1 ? ' class="pxm-total"' : ""}><td class="pxm-rh"><button type="button" class="pptx-icon write-action" data-act="mx-delrow" data-ri="${ri}" title="Xoá dòng">×</button></td>${cols.map((_, ci) => `<td><input data-mx="cell" data-ri="${ri}" data-ci="${ci}" value="${pxEsc(r[ci] ?? "")}" /></td>`).join("")}</tr>`).join("");
+        inner = `<div class="pxm-tblwrap"><table class="pxm-tbl">${grp}${head}${rows}</table></div>
+          <div class="pxm-tblfoot write-action"><button type="button" class="pptx-link" data-act="mx-addrow">+ Dòng</button><button type="button" class="pptx-link" data-act="mx-addcol">+ Cột</button>
+            <label><input type="checkbox" data-mx="groups" ${b.groups ? "checked" : ""} /> Tiêu đề 2 tầng</label>
+            <label><input type="checkbox" data-mx="total" ${b.total ? "checked" : ""} /> Dòng cuối là dòng Tổng (in đậm)</label>
+            <span class="muted">Dán (Ctrl+V) cả bảng từ Excel vào một ô để điền nhanh</span></div>`;
+      }
+      const style = b.type === "list" ? `<select data-mx="style">${Object.entries(PXM_STYLES).map(([k, v]) => `<option value="${k}" ${(b.style ?? "bullet") === k ? "selected" : ""}>${v}</option>`).join("")}</select>` : "";
+      return `<div class="pxm-block" data-bid="${b.id}"><div class="pxm-head"><span class="pxm-type pxm-${b.type}">${PXM_TYPES[b.type]}</span>${style}<span class="pxm-tools write-action">
+        <button type="button" class="pptx-icon" data-act="mx-up" title="Lên" ${i === 0 ? "disabled" : ""}>↑</button><button type="button" class="pptx-icon" data-act="mx-down" title="Xuống" ${i === bs.length - 1 ? "disabled" : ""}>↓</button><button type="button" class="pptx-icon" data-act="mx-del" title="Xoá khối">🗑</button></span></div>${inner}</div>`;
+    })
+    .join("");
+  const empty = bs.length ? "" : '<div class="pptx-hint"><span>Chưa có nội dung. Thêm đoạn văn, danh sách hoặc bảng — các khối xếp nối tiếp nhau trên slide theo đúng thứ tự.</span></div>';
+  return `<div class="pxm">${blocks}${empty}
+    <div class="pptx-sec-foot write-action"><span class="pxm-add"><button type="button" class="pptx-link" data-act="mx-add" data-type="text">+ Đoạn văn</button><button type="button" class="pptx-link" data-act="mx-add" data-type="list">+ Danh sách</button><button type="button" class="pptx-link" data-act="mx-add" data-type="table">+ Bảng</button></span>
+      <span class="muted" title="Tiêu đề 2 tầng: các cột kề nhau ghi cùng tên nhóm sẽ được gộp thành một ô; để trống nếu cột không thuộc nhóm nào.">Mẹo: **chữ đậm** · chữ tự co vừa khung khi xuất</span></div></div>`;
+}
+function pxmBlock(f, el) {
+  const bid = el.closest(".pxm-block")?.dataset.bid;
+  return (f.content.blocks ?? []).find((b) => b.id === bid);
+}
+function pxmChanged(f, rerender) {
+  recomputeFilled(f);
+  schedulePptxSave(f.code);
+  if (rerender) renderPptxSection(f.code);
+  else {
+    refreshPptxHeader();
+    const pill = px(`pptx-sec-${f.code}`)?.querySelector("[data-pill]");
+    if (pill) pill.innerHTML = pptxFieldPill(f);
+  }
+}
+function onPptxMixedAct(f, btn) {
+  const act = btn.dataset.act;
+  const bs = f.content.blocks ?? (f.content.blocks = []);
+  if (act === "mx-add") {
+    const t = btn.dataset.type;
+    bs.push(t === "table" ? { id: pxNewId(), type: "table", columns: ["Cột 1", "Cột 2", "Cột 3"], rows: [["", "", ""], ["", "", ""]], total: false } : { id: pxNewId(), type: t, text: "", ...(t === "list" ? { style: "bullet" } : {}) });
+    pxmChanged(f, true);
+    return;
+  }
+  const b = pxmBlock(f, btn);
+  if (!b) return;
+  const i = bs.indexOf(b);
+  if (act === "mx-up" && i > 0) [bs[i - 1], bs[i]] = [bs[i], bs[i - 1]];
+  else if (act === "mx-down" && i < bs.length - 1) [bs[i + 1], bs[i]] = [bs[i], bs[i + 1]];
+  else if (act === "mx-del") bs.splice(i, 1);
+  else if (act === "mx-addrow") b.rows.push(b.columns.map(() => ""));
+  else if (act === "mx-addcol") {
+    b.columns.push(`Cột ${b.columns.length + 1}`);
+    b.rows.forEach((r) => r.push(""));
+    if (b.groups) b.groups.push("");
+  } else if (act === "mx-delrow") b.rows.splice(Number(btn.dataset.ri), 1);
+  else if (act === "mx-delcol" && b.columns.length > 1) {
+    const ci = Number(btn.dataset.ci);
+    b.columns.splice(ci, 1);
+    b.rows.forEach((r) => r.splice(ci, 1));
+    if (b.groups) b.groups.splice(ci, 1);
+  }
+  pxmChanged(f, true);
+}
+function onPptxMixedInput(f, el) {
+  const b = pxmBlock(f, el);
+  if (!b) return;
+  const k = el.dataset.mx;
+  const ci = Number(el.dataset.ci);
+  if (k === "text") b.text = el.value;
+  else if (k === "style") b.style = el.value;
+  else if (k === "col") b.columns[ci] = el.value;
+  else if (k === "grp") b.groups[ci] = el.value;
+  else if (k === "cell") b.rows[Number(el.dataset.ri)][ci] = el.value;
+  else if (k === "total") {
+    b.total = el.checked;
+    return pxmChanged(f, true);
+  } else if (k === "groups") {
+    if (el.checked) b.groups = b.columns.map(() => "");
+    else delete b.groups;
+    return pxmChanged(f, true);
+  }
+  pxmChanged(f, false);
+}
+// Dán bảng từ Excel/Word (dữ liệu phân tách bằng Tab) vào một ô: điền từ ô đó sang phải/xuống dưới, tự thêm cột/dòng.
+function onPptxMixedPaste(e) {
+  const el = e.target;
+  if (!el.matches?.('input[data-mx="cell"], input[data-mx="col"]')) return;
+  const text = e.clipboardData?.getData("text/plain") ?? "";
+  if (!/[\t\n]/.test(text.replace(/\r?\n$/, ""))) return;
+  e.preventDefault();
+  const sec = el.closest(".pptx-section");
+  const f = pxField(sec.dataset.code);
+  const b = pxmBlock(f, el);
+  const grid = text.replace(/\r/g, "").replace(/\n+$/, "").split("\n").map((l) => l.split("\t").map((x) => x.trim()));
+  const c0 = Number(el.dataset.ci);
+  let r0 = el.dataset.mx === "col" ? -1 : Number(el.dataset.ri);
+  const width = Math.max(...grid.map((r) => r.length));
+  while (b.columns.length < c0 + width) {
+    b.columns.push(`Cột ${b.columns.length + 1}`);
+    b.rows.forEach((r) => r.push(""));
+    if (b.groups) b.groups.push("");
+  }
+  grid.forEach((line, k) => {
+    const ri = r0 + k;
+    if (ri === -1) line.forEach((v, j) => (b.columns[c0 + j] = v));
+    else {
+      while (b.rows.length <= ri) b.rows.push(b.columns.map(() => ""));
+      line.forEach((v, j) => (b.rows[ri][c0 + j] = v));
+    }
+  });
+  pxmChanged(f, true);
+}
