@@ -934,10 +934,10 @@ el.taskSearch.addEventListener("input", () => {
   renderTaskWarnings();
 });
 
-// Bấm vào 1 dòng (ngoài checkbox/nút/ô nhập) -> mở popup Sửa nhiệm vụ
-// (user yêu cầu "khi nhấn vào 1 nhiệm vụ" phải hiện popup sửa) + vẫn tô nổi
-// bật dòng đó giúp dễ theo dõi khi bảng nhiều cột phải cuộn ngang. Đăng ký
-// 1 lần trên tbody (không mất khi renderTasks() vẽ lại nội dung bên trong).
+// Bấm vào 1 dòng (ngoài checkbox/nút/ô nhập) -> CHỈ tô nổi bật dòng đó
+// (user xác nhận: KHÔNG mở popup Sửa khi bấm vào dòng — popup chỉ mở khi
+// nhấn nút "Sửa"), giúp dễ theo dõi khi bảng nhiều cột phải cuộn ngang.
+// Đăng ký 1 lần trên tbody (không mất khi renderTasks() vẽ lại nội dung).
 el.taskTbody.addEventListener("click", (e) => {
   if (e.target.closest("button, a, input, select, textarea, label")) return;
   const tr = e.target.closest("tr");
@@ -945,8 +945,6 @@ el.taskTbody.addEventListener("click", (e) => {
   const wasOn = tr.classList.contains("row-highlighted");
   el.taskTbody.querySelectorAll("tr.row-highlighted").forEach((r) => r.classList.remove("row-highlighted"));
   if (!wasOn) tr.classList.add("row-highlighted");
-  const task = state.tasks.find((t) => t.id === Number(tr.dataset.id));
-  if (task) openTaskDialog(task);
 });
 
 // Điều kiện lọc từ khung Tìm kiếm (Phân loại/Tính chất/Team/Trạng thái/Tag +
