@@ -190,8 +190,11 @@ export function mixedToXml(layout: MixedLayout, baseRPr: string, idStart: number
       const line = (tag: string) => `<a:${tag} w="9525"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:${tag}>`;
       const cells = (cs: MCell[]) =>
         cs
+          // Ô hMerge (phần thừa của ô gridSpan phía trước) phải BỎ hẳn khỏi hàng XML —
+          // giữ lại làm tổng số ô vượt gridCols -> PowerPoint coi file hỏng, "repair" xoá trắng slide.
+          .filter((c) => !c.hMerge)
           .map((c) => {
-            const attrs = `${c.span ? ` gridSpan="${c.span}"` : ""}${c.rowSpan ? ` rowSpan="${c.rowSpan}"` : ""}${c.hMerge ? ' hMerge="1"' : ""}${c.vMerge ? ' vMerge="1"' : ""}`;
+            const attrs = `${c.span ? ` gridSpan="${c.span}"` : ""}${c.rowSpan ? ` rowSpan="${c.rowSpan}"` : ""}${c.vMerge ? ' vMerge="1"' : ""}`;
             const body = runsXml(c.runs, baseRPr, tsz, !!c.bold);
             return `<a:tc${attrs}><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:pPr algn="ctr"/>${body || `<a:endParaRPr sz="${Math.round(tsz * 100)}"/>`}</a:p></a:txBody><a:tcPr marL="45720" marR="45720" marT="22860" marB="22860" anchor="ctr">${line("lnL")}${line("lnR")}${line("lnT")}${line("lnB")}<a:noFill/></a:tcPr></a:tc>`;
           })
