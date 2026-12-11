@@ -2158,6 +2158,14 @@ th {
 .grade-hist-toggle.right { right: 3px; }
 .grade-hist-toggle.mini { padding: 0 4px; }
 .grade-hist-toggle.open { background: var(--delete); color: #fff; border-color: var(--delete); }
+/* Hover: nền đỏ đặc + chữ trắng (đồng bộ trạng thái .open) — rule button:hover
+   chung của theme chỉ đổi nền sang màu gần trắng, làm chữ đỏ mờ khó đọc. */
+.grade-hist-toggle:hover:not(:disabled),
+.grade-hist-toggle:focus-visible {
+  background: var(--delete);
+  color: #fff;
+  border-color: var(--delete-hover);
+}
 
 .grade-history-list {
   margin-top: 4px;
