@@ -2139,6 +2139,10 @@ th {
 .grade-hist-toggle {
   position: absolute;
   top: 2px;
+  /* Ghi đè min-height: 36px + padding của rule button chung trong theme —
+     nút phải gọn trong dải padding-top: 20px của ô, không đè lên nội dung/badge. */
+  min-height: 0;
+  height: auto;
   padding: 0 5px;
   font-size: 0.64rem;
   font-weight: 700;
