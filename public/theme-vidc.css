@@ -993,7 +993,13 @@ button.task-warning-urgent:hover:not(:disabled) {
 .sidebar-collapse-btn { display: none; }
 .sidebar-logo-mini { display: none; }
 @media (min-width: 901px) {
-  .sidebar { position: sticky; top: 0; height: 100vh; }
+  /* z-index: sticky tạo stacking context ở mức z=0 — không có z-index thì
+     dropdown chọn Phòng ban (.dept-panel, z-index 60) bị "giam" trong context
+     của sidebar, mọi phần tử z dương của nội dung (sticky tiêu đề bảng z2-3,
+     thanh công cụ...) đè lên danh sách phòng ban khi list tràn sang vùng
+     nội dung (user phản hồi). 60 = ngang mức .dept-panel, dưới dialog
+     (top-layer) nên không che popup nào. */
+  .sidebar { position: sticky; top: 0; height: 100vh; z-index: 60; }
   .sidebar-collapse-btn,
   .sidebar-collapse-btn:hover:not(:disabled) {
     display: flex;
