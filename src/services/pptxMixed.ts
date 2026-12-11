@@ -155,7 +155,13 @@ export function layoutMixed(code: string, blocks: MixedBlock[], box: { x: number
 }
 
 // ---------------------------------------------------------------- XML PowerPoint
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// Loại ký tự điều khiển không hợp lệ trong XML 1.0 (dán từ Word/Excel hay dính).
+const esc = (s: string) =>
+  s
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
 
 // rPr của run mẫu (giữ font, màu của file mẫu) với cỡ chữ + đậm mới.
 function rPr(base: string, szPt: number, bold: boolean): string {

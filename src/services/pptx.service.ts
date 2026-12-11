@@ -24,7 +24,10 @@ const ROW_RE = /<a:tr(?:\s[^>]*)?>[\s\S]*?<\/a:tr>/g;
 
 const unesc = (s: string) =>
   s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
-export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// Ký tự điều khiển (dán từ Word/Excel hay dính) KHÔNG hợp lệ trong XML 1.0 —
+// phải loại trước khi nhúng vào XML, không là PowerPoint coi file hỏng.
+const stripInvalidXmlChars = (s: string) => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
+export const esc = (s: string) => stripInvalidXmlChars(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 function runText(run: string): string {
   const m = run.match(/<a:t(?:\s[^>]*)?>([\s\S]*?)<\/a:t>/);
@@ -408,8 +411,10 @@ function setParagraphRich(p: string, text: string): string {
   const runs = p.match(RUN_RE);
   if (!runs || runs.length === 0) return p;
   const base = runs[0];
-  // rPr của run mẫu dùng cho thẻ ngắt dòng để giữ cỡ chữ.
-  const rPr = base.match(/<a:rPr\b[\s\S]*?(?:\/>|<\/a:rPr>)/)?.[0] ?? "";
+  // rPr của run mẫu dùng cho thẻ ngắt dòng để giữ cỡ chữ. Phải lấy ĐÚNG cả thẻ:
+  // rPr thường có con (solidFill, latin...) — chặn dừng ở "/>" đầu tiên trong con
+  // sẽ làm rPr bị cắt cụt, thẻ <a:br> thiếu "</a:rPr>" -> XML hỏng, PowerPoint repair.
+  const rPr = base.match(/<a:rPr\b[^>]*\/>|<a:rPr\b[^>]*>[\s\S]*?<\/a:rPr>/)?.[0] ?? "";
   const brTag = rPr ? `<a:br>${rPr}</a:br>` : "<a:br/>";
   const parts: string[] = [];
   text.split(/\r?\n/).forEach((line, li) => {

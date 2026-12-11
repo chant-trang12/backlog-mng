@@ -323,6 +323,24 @@ describe("Xuất file PowerPoint — file hợp lệ + nội dung đúng", () =>
     expect(textsOf(await slideXmlOf(out, 6))).not.toContain("Nội dung nào đó");
   });
 
+  it("danh sách có xuống dòng lẫn trong item + **đậm** -> thẻ <a:br> đủ đóng (rPr có con: solidFill/latin)", async () => {
+    // Lỗi thật: regex lấy rPr của run mẫu dừng ở "/>" đầu tiên (nằm trong <a:latin .../>)
+    // -> <a:br><a:rPr ...><a:latin .../></a:br> thiếu </a:rPr> -> XML hỏng, PowerPoint repair.
+    const data: FillData = {
+      cv_hoan_thanh: { kind: "list", items: ["Dòng đầu\n**Đánh giá đậm:** Tỷ lệ triển khai còn thấp (~30%), khâu chấm điểm còn chậm."] },
+    };
+    const out = await fillPptx(await buildSamplePptx("month"), data);
+    expect(await validatePptx(out)).toEqual([]);
+    const s3 = await slideXmlOf(out, 3);
+    expect(s3).toContain("<a:br>");
+    // <a:br> phải chứa rPr ĐỦ cả thẻ (có </a:rPr> trước khi đóng </a:br>)
+    expect(s3).toMatch(/<a:br><a:rPr\b[^>]*>(?:(?!<\/a:rPr>)[\s\S])*<\/a:rPr><\/a:br>/);
+    expect(textsOf(s3)).toContain("Dòng đầu");
+    expect(textsOf(s3)).toContain("Tỷ lệ triển khai còn thấp (~30%)");
+    expect(textsOf(s3)).toContain("Đánh giá đậm:");
+    expect(s3).toMatch(/<a:r><a:rPr[^>]*b="1"[^>]*>(?:(?!<\/a:r>)[\s\S])*?<a:t>Đánh giá đậm:<\/a:t><\/a:r>/);
+  });
+
   it("xuất lặp lại 2 lần từ cùng mẫu -> cả hai file đều hợp lệ (id ảnh/khung không đụng nhau)", async () => {
     const tpl = await buildImageNotesTemplate();
     const data: FillData = { anh_kq: { kind: "image", image: { data: PNG_1PX, ext: "png" } } };
