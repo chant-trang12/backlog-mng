@@ -137,8 +137,8 @@ export function createApp() {
     app.use(morgan("combined"));
   }
 
-  // Session management — ATTT Session: rolling + maxAge 45 phút (idle
-  // timeout, khuyến nghị 30-50 phút) + absolute timeout 8 giờ kiểm tra ở
+  // Session management — ATTT Session: rolling + maxAge 8 giờ (idle
+  // timeout) + absolute timeout 24 giờ kiểm tra ở
   // phía server (session.config.ts + requireAuth). Trước đây cookie chỉ có
   // maxAge 24 giờ, không giới hạn idle/absolute ở server.
   // Phiên lưu trong bảng `sessions` (db/sessionStore.ts), không phải bộ nhớ

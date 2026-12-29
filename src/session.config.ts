@@ -4,11 +4,11 @@
  * thời gian nhàn rỗi (idle timeout) lẫn thời gian tuyệt đối (absolute
  * timeout) ở phía server — kẻ đánh cắp cookie có thể dùng lại phiên hợp lệ
  * vô thời hạn. Module này là nguồn cấu hình duy nhất cho:
- *  - Idle timeout: SESSION_IDLE_MINUTES (mặc định 45 phút — khuyến nghị
- *    ATTT 30-50 phút). Cookie + TTL phía store được "lăn" (rolling) sau
+ *  - Idle timeout: SESSION_IDLE_MINUTES (mặc định 480 phút = 8 giờ;
+ *    hệ thống nội bộ nên để dài hơn mức 30-50 phút ATTT khuyến nghị). Cookie + TTL phía store được "lăn" (rolling) sau
  *    mỗi request; không tương tác quá thời hạn này -> phiên hết hạn.
- *  - Absolute timeout: SESSION_ABSOLUTE_MINUTES (mặc định 480 phút = 8 giờ
- *    làm việc). Đo từ thời điểm đăng nhập (session.loginAt), KHÔNG được
+ *  - Absolute timeout: SESSION_ABSOLUTE_MINUTES (mặc định 1440 phút = 24
+ *    giờ). Đo từ thời điểm đăng nhập (session.loginAt), KHÔNG được
  *    kéo dài bởi hoạt động — sau thời hạn này người dùng phải đăng nhập lại
  *    dù vẫn đang tương tác.
  * Cả hai đều được kiểm tra ở phía SERVER (requireAuth + meHandler), không
@@ -51,12 +51,12 @@ export function countSessionCookies(cookieHeader: string | undefined): number {
 
 export function sessionIdleMinutes(): number {
   const raw = Number(process.env.SESSION_IDLE_MINUTES ?? "");
-  return Number.isFinite(raw) && raw > 0 ? raw : 45;
+  return Number.isFinite(raw) && raw > 0 ? raw : 480;
 }
 
 export function sessionAbsoluteMinutes(): number {
   const raw = Number(process.env.SESSION_ABSOLUTE_MINUTES ?? "");
-  return Number.isFinite(raw) && raw > 0 ? raw : 480;
+  return Number.isFinite(raw) && raw > 0 ? raw : 1440;
 }
 
 export function sessionIdleMs(): number {

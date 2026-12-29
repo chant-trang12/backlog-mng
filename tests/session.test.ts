@@ -35,8 +35,8 @@ const {
   sessionIdleMs,
 } = await import("../src/session.config.js");
 
-const IDLE_MIN = 45;
-const ABSOLUTE_MIN = 480;
+const IDLE_MIN = 480;
+const ABSOLUTE_MIN = 1440;
 
 /** App test: session thật (MemoryStore) + route gán session với tuổi tuỳ ý. */
 function buildTestApp() {
@@ -77,7 +77,7 @@ describe("ATTT: Session không hết hạn — idle/absolute timeout ở phía s
     delete process.env.SESSION_ABSOLUTE_MINUTES;
   });
 
-  it("buildSessionOptions: rolling + cookie maxAge 45 phút, HttpOnly, SameSite Lax", () => {
+  it("buildSessionOptions: rolling + cookie maxAge 8 giờ, HttpOnly, SameSite Lax", () => {
     const options = buildSessionOptions();
     expect(options.rolling).toBe(true);
     expect(options.cookie.maxAge).toBe(IDLE_MIN * 60 * 1000);
@@ -106,7 +106,7 @@ describe("ATTT: Session không hết hạn — idle/absolute timeout ở phía s
     expect(isSessionExpired(undefined)).toBe(true);
   });
 
-  it("Đăng nhập xong dùng ngay -> 200; cookie hết hạn sau 45 phút (Expires/Max-Age)", async () => {
+  it("Đăng nhập xong dùng ngay -> 200; cookie hết hạn sau 8 giờ (Expires/Max-Age)", async () => {
     const app = buildTestApp();
     const { agent, loginRes } = await login(app);
     const setCookie = loginRes.headers["set-cookie"]?.[0] ?? "";
@@ -114,7 +114,7 @@ describe("ATTT: Session không hết hạn — idle/absolute timeout ở phía s
     expect(setCookie).toContain("HttpOnly");
     expect(setCookie).toContain("SameSite=Lax");
     // express-session xuất hạn cookie dạng Expires (tương đương Max-Age về
-    // ý nghĩa với trình duyệt) — thời điểm hết hạn phải nằm trong 45 phút.
+    // ý nghĩa với trình duyệt) — thời điểm hết hạn phải nằm trong 8 giờ.
     const expiresAt = Date.parse(/Expires=([^;]+)/.exec(setCookie)?.[1] ?? "");
     expect(Number.isNaN(expiresAt)).toBe(false);
     const deltaMs = expiresAt - Date.now();
@@ -137,7 +137,7 @@ describe("ATTT: Session không hết hạn — idle/absolute timeout ở phía s
     expect(again.status).toBe(401);
   });
 
-  it("Absolute timeout: 8 giờ kể từ đăng nhập, dù vẫn tương tác -> 401", async () => {
+  it("Absolute timeout: 24 giờ kể từ đăng nhập, dù vẫn tương tác -> 401", async () => {
     const app = buildTestApp();
     const { agent } = await login(app, { loginAgeMin: ABSOLUTE_MIN + 1, lastSeenAgeMin: 0 });
     const res = await agent.get("/api/ping");
@@ -145,7 +145,7 @@ describe("ATTT: Session không hết hạn — idle/absolute timeout ở phía s
     expect(res.body.loginUrl).toBe("/auth/login");
   });
 
-  it("Sliding idle: request hợp lệ gia hạn lastSeen — vẫn dùng được trong 45 phút hoạt động liên tục", async () => {
+  it("Sliding idle: request hợp lệ gia hạn lastSeen — vẫn dùng được trong 8 giờ hoạt động liên tục", async () => {
     const app = buildTestApp();
     const { agent } = await login(app, { lastSeenAgeMin: IDLE_MIN - 5 });
     const first = await agent.get("/api/ping");

@@ -32,9 +32,9 @@ const MODULE_TO_FUNCTION_KEY: Record<string, string> = {
  *   đăng nhập SSO thành công (không đủ để chặn tại IdP).
  * - API requests without a session return 401 Unauthorized with loginUrl.
  * - Browser navigation requests redirect to /auth/login.
- * - ATTT Session: phiên hết hạn idle (SESSION_IDLE_MINUTES, mặc định 45
+ * - ATTT Session: phiên hết hạn idle (SESSION_IDLE_MINUTES, mặc định 480
  *   phút không tương tác) hoặc absolute (SESSION_ABSOLUTE_MINUTES, mặc định
- *   8 giờ kể từ lúc đăng nhập) -> destroy phiên + trả 401/redirect như
+ *   24 giờ kể từ lúc đăng nhập) -> destroy phiên + trả 401/redirect như
  *   chưa đăng nhập. Cookie đánh cắp được không dùng lại được sau các mốc này.
  */
 export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
