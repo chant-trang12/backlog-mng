@@ -151,6 +151,7 @@ export async function createTask(periodId: number, input: CreateTaskInput, scope
       cpo_danh_gia: input.cpo_danh_gia ?? null,
       cpo_comment: input.cpo_comment ?? null,
       khong_tinh_diem: khongTinhDiem,
+      hoan_thanh_at: trangThai === "Hoàn thành" ? localTimestamp() : null,
     })
     .returning("*");
 
@@ -300,6 +301,11 @@ export async function updateTask(
       cpo_graded_by: cpoGradedBy,
       khong_tinh_diem: khongTinhDiem,
       thay_the_task_id: thayTheTaskId,
+      // Thời điểm Hoàn thành: đóng dấu lần đầu chuyển sang Hoàn thành; rời Hoàn thành thì xoá.
+      hoan_thanh_at:
+        merged.trang_thai === "Hoàn thành"
+          ? existing.trang_thai === "Hoàn thành" ? (existing.hoan_thanh_at ?? null) : localTimestamp()
+          : null,
       updated_at: db.fn.now(),
     })
     .returning("*");

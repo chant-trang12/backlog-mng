@@ -343,8 +343,17 @@ function renderHomeHero(tasks) {
   ringFg.style.strokeDashoffset = `${circumference * (1 - pct / 100)}`;
 
   const today = todayDateOnly();
+  // Chỉ tính task có deadline thuộc THÁNG đang xem ở Trang chủ (mặc định = tháng hiện tại) — task tồn
+  // chuyển từ tháng trước (deadline tháng cũ) không hiện ở đây.
+  const period = state.periods.find((p) => p.id === state.homePeriodId);
+  const year = period?.year ?? today.getFullYear();
+  const month = period?.month ?? today.getMonth() + 1;
+  const inMonth = (t) => {
+    const d = parseTaskDeadline(t.deadline);
+    return !!d && d.getFullYear() === year && d.getMonth() + 1 === month;
+  };
   const overdue = tasks
-    .filter(isTaskOverdue)
+    .filter((t) => isTaskOverdue(t) && inMonth(t))
     .map((t) => ({ task: t, days: Math.round((today - parseTaskDeadline(t.deadline)) / 86400000) }))
     .sort((a, b) => b.days - a.days)
     .slice(0, 3);
@@ -660,10 +669,7 @@ function computeHomeWorkRuleRows() {
       if (!lateCountByName.has(name)) lateCountByName.set(name, 0);
       return;
     }
-    const checkIn = String(r.row_data["Check In"] ?? "").trim();
-    const checkOut = String(r.row_data["Check Out"] ?? "").trim();
-    const isLateNote = (text) => text !== "" && !text.includes("không chấm công");
-    if (isLateNote(checkIn) || isLateNote(checkOut)) {
+    if (isAttendanceLate(r.row_data)) {
       lateCountByName.set(name, (lateCountByName.get(name) ?? 0) + 1);
     } else if (!lateCountByName.has(name)) {
       lateCountByName.set(name, 0);

@@ -117,6 +117,17 @@ export async function migrateTaskThayChoTaskId(): Promise<void> {
   }
 }
 
+// tasks.hoan_thanh_at — thời điểm task chuyển sang "Hoàn thành" (local "YYYY-MM-DD HH:MM:SS"), dùng cho
+// chỉ số "Hoàn thành đúng hạn / trễ hạn" ở Báo cáo - Thống kê > Nhiệm vụ. Chỉ có từ khi thêm cột trở đi
+// (không suy ngược được cho dữ liệu cũ — task Hoàn thành trước đó hiện "chưa có ngày hoàn thành").
+export async function migrateTaskHoanThanhAt(): Promise<void> {
+  if (!(await db.schema.hasColumn("tasks", "hoan_thanh_at"))) {
+    await db.schema.alterTable("tasks", (table) => {
+      table.string("hoan_thanh_at", 19);
+    });
+  }
+}
+
 // 29-30. task_members — nhân sự tham gia 1 task ở Backlog (VD 1 task dự án
 // phần mềm có nhiều người cùng làm). "Vai trò" KHÔNG có danh mục riêng —
 // lấy thẳng theo Chức vụ đã khai báo sẵn cho nhân sự đó ở Team & Nhân sự

@@ -42,6 +42,7 @@ document.querySelectorAll("#team-subnav .pill").forEach((pill) => {
       );
       if (el) el.hidden = tab !== pill.dataset.tab;
     });
+    syncTeamFilterVisibility(); // tab Chấm công: ẩn bộ lọc Team
   });
 });
 
@@ -64,6 +65,7 @@ document.querySelectorAll("#reports-subnav .pill").forEach((pill) => {
     });
     if (pill.dataset.tab === "fr") loadReportsFr().catch((err) => showToast(err.message));
     if (pill.dataset.tab === "company") loadReportsCompany().catch((err) => showToast(err.message));
+    if (pill.dataset.tab === "task") loadReportsTask().catch((err) => showToast(err.message));
   });
 });
 
@@ -1298,6 +1300,27 @@ function isAttendanceWeekend(rowData) {
   return day === "Saturday" || day === "Sunday";
 }
 
+// Cột "Vacation" ghi một loại nghỉ -> ngày đó không tính đi muộn (ghi chú vào muộn/về sớm trên
+// ngày nghỉ nửa ngày không phải vi phạm): Summer Vacation, Annual Leave, Birthday Vacation,
+// Unpaid (Nghỉ không lương), Maternity Leave, Nghỉ dưỡng sức sau thai sản... Giá trị rác dạng
+// ngày "30/12/1899" (ô trống của file chấm công) không phải loại nghỉ -> vẫn xét như thường.
+const ATTENDANCE_LEAVE_RE = /vacation|leave|unpaid|nghỉ/i;
+function isAttendanceLeave(rowData) {
+  return ATTENDANCE_LEAVE_RE.test(String(rowData["Vacation"] ?? "").normalize("NFC"));
+}
+
+// 1 dòng Chấm công có tính là 1 lượt đi muộn không (dùng chung tab Nội quy + Home):
+// có ghi chú ở Check In / Check Out, trừ ghi chú "không chấm công sáng/chiều" (vắng chấm công)
+// và trừ ngày nghỉ phép.
+function isAttendanceLate(rowData) {
+  if (isAttendanceLeave(rowData)) return false;
+  const isLateNote = (v) => {
+    const text = String(v ?? "").trim().normalize("NFC").toLowerCase();
+    return text !== "" && !text.includes("không chấm công");
+  };
+  return isLateNote(rowData["Check In"]) || isLateNote(rowData["Check Out"]);
+}
+
 // Tổng hợp Nội quy từ dữ liệu Chấm công đã nhập của tháng đang chọn — không
 // lưu riêng, tính lại mỗi khi dữ liệu Chấm công thay đổi. Dòng Chấm công đã
 // "Không tính đi muộn" (excluded_from_late) bị bỏ qua khi đếm; nhân sự đã
@@ -1314,12 +1337,7 @@ function computeWorkRuleRows() {
       if (!lateCountByName.has(name)) lateCountByName.set(name, 0);
       return;
     }
-    // "không chấm công sáng/chiều" là ghi chú vắng chấm công, không phải đi
-    // muộn/về sớm — không tính vào Lượt đi muộn.
-    const checkIn = String(r.row_data["Check In"] ?? "").trim();
-    const checkOut = String(r.row_data["Check Out"] ?? "").trim();
-    const isLateNote = (text) => text !== "" && !text.includes("không chấm công");
-    if (isLateNote(checkIn) || isLateNote(checkOut)) {
+    if (isAttendanceLate(r.row_data)) {
       lateCountByName.set(name, (lateCountByName.get(name) ?? 0) + 1);
     } else if (!lateCountByName.has(name)) {
       lateCountByName.set(name, 0);

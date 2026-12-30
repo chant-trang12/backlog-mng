@@ -146,6 +146,7 @@ export interface Task {
   // Chiều ngược lại — lưu trên chính task THAY THẾ, trỏ về id task GỐC đã
   // bị hủy. FE tự tra task gốc (cùng period) để hiển thị tách biệt với DoD.
   thay_cho_task_id: number | null;
+  hoan_thanh_at?: string | null; // thời điểm chuyển sang Hoàn thành (Báo cáo thống kê: đúng hạn / trễ hạn)
   created_at: string;
   updated_at: string;
 }

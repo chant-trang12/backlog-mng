@@ -30,6 +30,7 @@ import {
   migrateTaskMovedToTaskId,
   migrateTaskThayTheTaskId,
   migrateTaskThayChoTaskId,
+  migrateTaskHoanThanhAt,
   migrateTaskTienDoHistory,
   migrateSoftDeleteTaskMembers,
 } from "./migrations/tasks.js";
@@ -97,6 +98,8 @@ export async function initDatabase(): Promise<void> {
     await migrateTaskThayTheTaskId();
     // tasks.thay_cho_task_id (chiều ngược lại — task thay thế trỏ về task gốc đã hủy).
     await migrateTaskThayChoTaskId();
+    // tasks.hoan_thanh_at (thời điểm chuyển sang Hoàn thành — Báo cáo thống kê Nhiệm vụ: đúng hạn/trễ hạn).
+    await migrateTaskHoanThanhAt();
     // 24-28: he_thong_options / muc_tieu_options / roadmap_items / roadmap_details
     // / roadmap_items.synced_task_id — cần bảng departments + tasks đã có ở trên.
     await migrateRoadmapTables();

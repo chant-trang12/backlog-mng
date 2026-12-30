@@ -1928,9 +1928,9 @@
         <div id="page-reports" hidden>
           <div class="tab-panel-group">
           <div class="chrome-tabs" id="reports-subnav">
-            <span class="pill active" data-tab="fr">Yêu cầu tính năng PB</span>
+            <span class="pill active" data-tab="task">Nhiệm vụ</span>
+            <span class="pill" data-tab="fr">Yêu cầu tính năng PB</span>
             <span class="pill" data-tab="company">Yêu cầu tính năng CT</span>
-            <span class="pill" data-tab="task">Nhiệm vụ</span>
           </div>
 
           <!-- Báo cáo tổng hợp Yêu cầu tính năng — xem renderReportsFr(),
@@ -1939,7 +1939,7 @@
                thẳng trang Báo cáo vẫn có số liệu, không cần ghé trang kia
                trước. 3 trạng thái THẬT (Chờ duyệt/Đã duyệt/Từ chối) — ảnh
                mẫu có 5 trạng thái nhưng hệ thống chỉ lưu 3, không bịa thêm. -->
-          <div id="reports-tab-fr">
+          <div id="reports-tab-fr" hidden>
             <div class="rpfr-header">
               <div>
                 <h2 style="margin:0">Báo cáo tổng hợp yêu cầu số hoá</h2>
@@ -2173,7 +2173,7 @@
             </div>
           </div>
 
-          <div id="reports-tab-task" hidden></div>
+          <div id="reports-tab-task"></div><!-- Thống kê nhiệm vụ — dựng bởi 25-task-stats.js -->
           </div>
         </div>
 
@@ -4442,5 +4442,6 @@
   <script src="js/22-table-columns.js"></script>
   <script src="js/23-sticky-hscroll.js"></script>
   <script src="js/24-task-page.js"></script>
+  <script src="js/25-task-stats.js"></script>
 </body>
 </html>

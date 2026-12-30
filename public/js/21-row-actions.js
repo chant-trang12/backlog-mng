@@ -125,7 +125,14 @@
     const r = more.getBoundingClientRect();
     const mw = menu.offsetWidth;
     const mh = menu.offsetHeight;
-    const left = Math.max(8, Math.min(r.right - mw, window.innerWidth - mw - 8));
+    // Không mở đè lên menu trái: mép trái tối thiểu = mép phải sidebar (đang hiện). Nút nằm sát sidebar
+    // (cột Thao tác ở bên trái) -> mở menu sang phải, canh mép trái theo nút.
+    const sb = document.querySelector(".sidebar");
+    const sbr = sb && sb.offsetParent !== null ? sb.getBoundingClientRect() : null;
+    const minLeft = sbr && sbr.right > 0 && sbr.right < window.innerWidth / 2 ? sbr.right + 8 : 8;
+    let left = r.right - mw;
+    if (left < minLeft) left = Math.max(minLeft, r.left);
+    left = Math.max(8, Math.min(left, window.innerWidth - mw - 8));
     let top = r.bottom + 4;
     if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 4);
     menu.style.left = `${left}px`;

@@ -186,8 +186,7 @@ function applyDeptModeSidebarNav() {
   // ở đây chỉ cần lo phần tiêu đề cột (không tự re-render theo dữ liệu).
   const filterTeamWrap = document.getElementById("filter-team-wrap");
   if (filterTeamWrap) filterTeamWrap.hidden = theoTask;
-  const teamFilterTeamWrap = document.getElementById("team-filter-team-wrap");
-  if (teamFilterTeamWrap) teamFilterTeamWrap.hidden = theoTask;
+  syncTeamFilterVisibility();
   const taskTableTeamTh = document.getElementById("task-table-team-th");
   if (taskTableTeamTh) taskTableTeamTh.hidden = theoTask;
   const memberTableTeamTh = document.getElementById("member-table-team-th");
@@ -204,6 +203,16 @@ function applyDeptModeSidebarNav() {
       if (el.teamFilterTeam) el.teamFilterTeam.value = "";
     }
   }
+}
+
+// Bộ lọc "Team" ở Team & Nhân sự: ẩn khi phòng ban tính KPI theo task (không chia team) và ẩn ở tab
+// Chấm công (dữ liệu Chấm công nhập từ file, không lọc theo team).
+function syncTeamFilterVisibility() {
+  const wrap = document.getElementById("team-filter-team-wrap");
+  if (!wrap) return;
+  const theoTask = homeCachTinhKpiTheoTask();
+  const tab = document.querySelector("#team-subnav .pill.active")?.dataset.tab;
+  wrap.hidden = theoTask || tab === "chamcong";
 }
 
 function openDeptPanel() {
@@ -387,15 +396,24 @@ function isTaskNotGraded(t) {
   return t.trang_thai !== "Hủy" && t.khong_tinh_diem !== "Không tính điểm" && t.cpo_danh_gia === null;
 }
 
+// Task đã kết thúc (Hoàn thành / Hủy / Đóng) — không còn tính quá hạn / sắp đến hạn. So sánh sau khi
+// chuẩn hoá Unicode + chữ thường: dữ liệu nhập từ Excel có thể là "Huỷ" (dấu đặt khác), "Đã hủy",
+// "Đã hoàn thành", "Đóng"... — trước đây chỉ khớp đúng chuỗi "Hủy"/"Hoàn thành" nên task đã huỷ/đóng
+// vẫn hiện "Quá hạn" ở Trang chủ.
+const TASK_CLOSED_RE = /hủy|huỷ|hoàn thành|đóng|closed|done|cancel/;
+function isTaskClosed(t) {
+  return TASK_CLOSED_RE.test(String(t.trang_thai ?? "").normalize("NFC").toLowerCase());
+}
+
 function isTaskOverdue(t) {
-  if (t.trang_thai === "Hủy" || t.trang_thai === "Hoàn thành") return false;
+  if (isTaskClosed(t)) return false;
   const deadline = parseTaskDeadline(t.deadline);
   if (!deadline) return false;
   return deadline < todayDateOnly();
 }
 
 function isTaskUpcomingDeadline(t) {
-  if (t.trang_thai === "Hủy" || t.trang_thai === "Hoàn thành") return false;
+  if (isTaskClosed(t)) return false;
   const deadline = parseTaskDeadline(t.deadline);
   if (!deadline) return false;
   const today = todayDateOnly();

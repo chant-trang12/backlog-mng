@@ -8,6 +8,7 @@ import {
   getTaskHandler,
   importTasksHandler,
   listTasksHandler,
+  taskStatsHandler,
   markTasksNoScoreHandler,
   markTasksTonHandler,
   unmarkTasksNoScoreHandler,
@@ -48,6 +49,7 @@ router.post("/tasks/mark-ton", markTasksTonHandler);
 router.post("/tasks/unmark-ton", unmarkTasksTonHandler);
 router.post("/periods/:periodId/tasks", createTaskHandler);
 router.get("/periods/:periodId/tasks", listTasksHandler);
+router.get("/task-stats", taskStatsHandler); // Báo cáo - Thống kê > Nhiệm vụ
 
 router.get("/tasks/:id", getTaskHandler);
 router.put("/tasks/:id", updateTaskHandler);

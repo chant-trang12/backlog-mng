@@ -17,6 +17,7 @@ import {
 import { exportBacklogToExcel } from "../services/export.service.js";
 import { buildTaskImportTemplate, importTasksFromWorkbook } from "../services/task-import.service.js";
 import { getPeriod } from "../services/period.service.js";
+import { buildStats, listStatsTeams, loadGroupDefs, loadStatsTasks } from "../services/taskStats.service.js";
 import { listTeams } from "../services/team.service.js";
 import { listTags } from "../services/tag.service.js";
 import { listPhanLoai } from "../services/phanloai.service.js";
@@ -290,4 +291,19 @@ export async function importTasksHandler(req: Request, res: Response) {
     if (err instanceof ScopeForbiddenError) throw err;
     res.status(400).json({ error: err instanceof Error ? err.message : "File không đúng định dạng" });
   }
+}
+
+// Báo cáo - Thống kê > Nhiệm vụ: GET /api/task-stats?ky=month|quarter|year&year=YYYY&value=M|Q&team=&department_id=
+export async function taskStatsHandler(req: Request, res: Response) {
+  const ky = (["month", "quarter", "year"] as const).find((k) => k === req.query.ky) ?? "month";
+  const now = new Date();
+  const year = Number(req.query.year) || now.getFullYear();
+  const maxV = ky === "quarter" ? 4 : 12;
+  const value = Math.min(maxV, Math.max(1, Number(req.query.value) || (ky === "quarter" ? Math.floor(now.getMonth() / 3) + 1 : now.getMonth() + 1)));
+  const team = typeof req.query.team === "string" && req.query.team ? req.query.team : undefined;
+  const requestedDepartmentId = req.query.department_id != null ? Number(req.query.department_id) : null;
+  const departmentId = resolveListDepartmentId(scopeOf(req), Number.isFinite(requestedDepartmentId as number) ? requestedDepartmentId : null);
+  if (departmentId === SCOPE_EMPTY) return res.json({ ...buildStats([], ky, year, value), teams_options: [] });
+  const [rows, teamsOptions, defs] = await Promise.all([loadStatsTasks(ky, year, value, departmentId, team), listStatsTeams(year, departmentId), loadGroupDefs()]);
+  res.json({ ...buildStats(rows, ky, year, value, new Date(), defs), teams_options: teamsOptions, ky, year, value });
 }

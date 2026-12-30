@@ -1475,8 +1475,8 @@ main:has(> #page-backlog:not([hidden])) { background: var(--tk-bg, #f8fafc); }
 
 /* Menu ⋯ đang mở phải nổi trên ô ghim (z-index 2) của các dòng bên dưới. */
 #task-table.tc-actions-pin > tbody > tr > td:has(> .actions-cell.ra-open),
-table.tc-actions-pin > tbody > tr > td:has(> .actions-cell.ra-open) { z-index: 40; }
-.ra-menu { z-index: 50; }
+table.tc-actions-pin > tbody > tr > td:has(> .actions-cell.ra-open) { z-index: 70; } /* > sidebar (60): menu không bị menu trái che */
+.ra-menu { z-index: 1000; } /* nổi trên sidebar (60) và tiêu đề bảng sticky */
 
 /* Dòng đã bấm / dòng "Gấp" giữ màu khi rê chuột (luật hover chung ở trên
    tô đè ô <td> nên làm mất màu của dòng). */

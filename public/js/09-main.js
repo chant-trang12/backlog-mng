@@ -37,7 +37,12 @@ document.querySelectorAll(".nav-item").forEach((btn) => {
     // Trang chủ — tải lại mỗi lần vào trang để thấy ngay thay đổi vừa làm ở
     // trang khác cho cùng tháng đang xem (VD: tick "Việc cần xử lý gấp"/
     // Treo việc ở popup Nhân sự bên Backlog) — tránh phải F5 mới thấy.
-    if (btn.dataset.page === "home") refreshHomeForPeriod(state.homePeriodId).catch((err) => showToast(err.message));
+    // Cùng tháng với Backlog: nạp lại task từ server trước (đổi trạng thái Hoàn thành/Hủy ở nơi khác —
+    // trang chi tiết, báo cáo tuần, tab khác... — không còn dùng danh sách task cũ trong bộ nhớ).
+    if (btn.dataset.page === "home")
+      (state.homePeriodId && state.homePeriodId === state.currentPeriodId ? loadTasks() : Promise.resolve())
+        .then(() => refreshHomeForPeriod(state.homePeriodId))
+        .catch((err) => showToast(err.message));
     if (btn.dataset.page === "roadmap") loadRoadmap().catch((err) => showToast(err.message));
     // Tải lại Nhân sự (kèm KPI theo task) mỗi lần vào lại trang Team & Nhân
     // sự — tránh hiển thị dữ liệu cũ nếu vừa sửa Phân loại/Tỷ lệ đóng góp ở
@@ -56,10 +61,13 @@ document.querySelectorAll(".nav-item").forEach((btn) => {
     // liệu mới (import/xóa ở lần xem trước).
     // Hệ thống & Tính năng — tải lại mỗi lần vào (dữ liệu chung với Cấu hình > Hệ thống).
     if (btn.dataset.page === "digital-features") loadSystems().catch((err) => showToast(err.message));
-    // Báo cáo - Thống kê — tab "Yêu cầu tính năng" đang mở mặc định (pill
-    // active sẵn trong HTML) nên tải ngay; chuyển sang tab "fr" từ tab khác
-    // thì tự tải lại ở chính handler click pill (05-cskh.js).
-    if (btn.dataset.page === "reports") loadReportsFr().catch((err) => showToast(err.message));
+    // Báo cáo - Thống kê — tải lại đúng tab đang mở (mặc định "Nhiệm vụ", tab đầu tiên); chuyển tab thì tự tải ở
+    // handler click pill (05-cskh.js).
+    if (btn.dataset.page === "reports") {
+      const tab = document.querySelector("#reports-subnav .pill.active")?.dataset.tab ?? "task";
+      const load = { task: loadReportsTask, fr: loadReportsFr, company: loadReportsCompany }[tab];
+      load?.().catch((err) => showToast(err.message));
+    }
     // Kế hoạch tổng hợp — tải lại mỗi lần vào trang (giống Yêu cầu tính
     // năng/Tính năng số hoá) để thấy ngay dữ liệu mới (Import/Sửa/Xoá/Lấy
     // thông tin xếp loại ở lần xem trước).
