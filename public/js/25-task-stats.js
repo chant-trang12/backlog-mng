@@ -837,10 +837,15 @@ window.addEventListener("resize", () => {
     const i = text.indexOf(": ");
     const color = colorOf(el.matches?.("circle,path,rect,span") ? el : el.querySelector?.(".ts-radial-bar,.ts-donut-seg") || el);
     const dot = color ? `<span class="ts-tip-dot" style="background:${color}"></span>` : "";
-    tip.innerHTML =
-      i > 0
-        ? `<div class="ts-ftip-row">${dot}<span>${tsEsc(text.slice(0, i))}</span><b>${tsEsc(text.slice(i + 2))}</b></div>`
-        : `<div class="ts-ftip-row">${dot}<span>${tsEsc(text)}</span></div>`;
+    // Dạng ngắn "Nhãn: giá trị" (đoạn biểu đồ) -> nhãn trái, giá trị đậm phải. Dạng dài (tên nhiệm vụ có thể chứa
+    // dấu ":") -> tách theo " · " thành nhiều dòng, dòng đầu đậm, chữ tự xuống dòng — không tách theo ":" nữa.
+    const short = i > 0 && i <= 40 && text.length - i <= 30 && !text.includes(" · ");
+    if (short) {
+      tip.innerHTML = `<div class="ts-ftip-row">${dot}<span>${tsEsc(text.slice(0, i))}</span><b>${tsEsc(text.slice(i + 2))}</b></div>`;
+    } else {
+      const [head, ...rest] = text.split(" · ");
+      tip.innerHTML = `<div class="ts-ftip-row ts-ftip-long">${dot}<b>${tsEsc(head)}</b></div>${rest.length ? `<div class="ts-ftip-sub">${rest.map(tsEsc).join("<br>")}</div>` : ""}`;
+    }
     tip.hidden = false;
     place(e);
   });

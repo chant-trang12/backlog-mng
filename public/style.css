@@ -5010,3 +5010,7 @@ div.ts-legend-row { grid-template-columns: auto 1fr auto; }
 #ts-overdue .ts-lolli-track { margin-right: 18px; }
 /* cuộn ngang (bản đồ nhiệt, danh sách nhiệm vụ): thanh cuộn nằm dưới, không đè hàng cuối */
 .ts-body .ts-tblwrap { padding-bottom: 10px; scrollbar-gutter: stable; }
+.ts-ftip-long { align-items: flex-start; }
+.ts-ftip-long b { margin-left: 0; padding-left: 0; white-space: normal; line-height: 1.35; }
+.ts-ftip-long .ts-tip-dot { margin-top: 5px; }
+.ts-ftip-sub { margin-top: 4px; font-size: 0.76rem; color: var(--muted); line-height: 1.5; }
